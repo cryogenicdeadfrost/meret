@@ -21,8 +21,8 @@ describe("diversity metrics", () => {
     expect(shannonEntropy([2, -1, Number.NaN, 2])).toBeCloseTo(Math.log(2));
   });
 
-  it("does not overflow when the sum of finite weights overflows", () => {
-    expect(shannonEntropy([Number.MAX_VALUE, Number.MAX_VALUE])).toBe(0);
-    expect(simpsonConcentration([Number.MAX_VALUE, Number.MAX_VALUE])).toBe(0);
+  it("handles huge finite weights without overflowing", () => {
+    expect(shannonEntropy([Number.MAX_VALUE, Number.MAX_VALUE])).toBeCloseTo(Math.log(2));
+    expect(simpsonConcentration([Number.MAX_VALUE, Number.MAX_VALUE])).toBeCloseTo(0.5);
   });
 });
