@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: read
+      pages: write
       id-token: write
     steps:
       - uses: actions/checkout@v5
@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: 22
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - run: npm install
       - run: npm run typecheck
       - run: npm run lint
