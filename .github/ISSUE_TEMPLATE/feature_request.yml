@@ -1,0 +1,20 @@
+name: Feature request
+description: Propose an analysis, visualization, or workflow
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or opportunity
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: How should we validate it?
+      description: Include statistical assumptions, edge cases, or performance expectations.
