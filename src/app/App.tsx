@@ -1,4 +1,4 @@
-import { Activity, AudioWaveform, Clock3, Music2, Play, Repeat2, Video } from "lucide-react";
+import { Activity, Clock3, Music2, Video } from "lucide-react";
 import { useState } from "react";
 import { ImportPanel } from "../components/ImportPanel";
 import type { ImportSummary, TrackReturn } from "../types/analysis";
