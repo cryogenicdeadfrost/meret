@@ -23,7 +23,7 @@ function ReturnGraph({ items }: { items: readonly TrackReturn[] }) {
   const max = Math.max(1, ...items.map((item) => item.gapMs));
   if (!items.length) return <p className="empty-state">No repeated track IDs yet. A return interval needs at least two observations of the same track.</p>;
   return <div className="return-graph">
-    {items.slice(0, 8).map((item, index) => (
+    {items.slice(0, 8).map((item) => (
       <div className="return-item" key={`${item.track}-${item.from}-${item.to}`}>
         <div className="return-heading"><span>{item.track}{item.artist ? ` · ${item.artist}` : ""}</span><strong>{formatGap(item.gapMs)}</strong></div>
         <div className="return-track"><span style={{ width: `${Math.max(3, (item.gapMs / max) * 100)}%` }} /></div>
