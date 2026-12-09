@@ -51,5 +51,4 @@ describe("Takeout analysis", () => {
     await expect(analyseTakeout(asFile('{"not":"an array"}'), "all")).rejects.toThrow();
     await expect(analyseTakeout(asFile('[{"header":"YouTube"}'), "all")).rejects.toThrow("incomplete");
   });
-}
-);
+});
