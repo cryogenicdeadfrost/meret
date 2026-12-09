@@ -47,6 +47,17 @@ describe("Takeout analysis", () => {
     expect(result.music.lastHeard).toBeNull();
   });
 
+  it("counts repeated observations even when one timestamp is missing", async () => {
+    const result = await analyseTakeout(asFile(JSON.stringify([
+      { header: "YouTube Music", title: "Watched Track", titleUrl: "https://music.youtube.com/watch?v=repeat", time: "2025-01-01T10:00:00Z" },
+      { header: "YouTube Music", title: "Watched Track", titleUrl: "https://music.youtube.com/watch?v=repeat", time: "invalid" }
+    ])), "youtube-music");
+    expect(result.music.uniqueTracks).toBe(1);
+    expect(result.music.repeatRate).toBe(1);
+    expect(result.music.returningHits).toEqual([{ name: "Track", count: 2 }]);
+    expect(result.music.longestReturn).toBeNull();
+  });
+
   it("rejects malformed or non-array exports", async () => {
     await expect(analyseTakeout(asFile('{"not":"an array"}'), "all")).rejects.toThrow();
     await expect(analyseTakeout(asFile('[{"header":"YouTube"}'), "all")).rejects.toThrow("incomplete");
