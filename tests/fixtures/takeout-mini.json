@@ -1,0 +1,30 @@
+[
+  {
+    "header": "YouTube Music",
+    "title": "Watched Example Track",
+    "titleUrl": "https://music.youtube.com/watch?v=abc123",
+    "subtitles": [{"name": "Example Artist - Topic", "url": "https://www.youtube.com/channel/example"}],
+    "time": "2026-01-02T03:04:05.000Z",
+    "products": ["YouTube"],
+    "activityControls": ["YouTube watch history"]
+  },
+  {
+    "header": "YouTube Music",
+    "title": "Watched Example Track",
+    "titleUrl": "https://music.youtube.com/watch?v=abc123",
+    "subtitles": [{"name": "Example Artist - Topic"}],
+    "time": "2026-01-02T04:04:05.000Z"
+  },
+  {
+    "header": "YouTube",
+    "title": "Viewed a community post",
+    "titleUrl": "https://www.youtube.com/post/post123",
+    "time": "2026-01-03T03:04:05.000Z"
+  },
+  {
+    "header": "YouTube Music",
+    "title": "Watched https://www.youtube.com/watch?v=deleted",
+    "titleUrl": "https://music.youtube.com/watch?v=deleted",
+    "time": "2026-01-04T03:04:05.000Z"
+  }
+]
