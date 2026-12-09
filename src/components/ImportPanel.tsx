@@ -3,10 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ImportScope } from "../types/takeout";
 import type { ImportSummary } from "../types/analysis";
 
-type ImportPanelProps = {
-  onImported: (summary: ImportSummary, name: string) => void;
-};
-
+type ImportPanelProps = { onImported: (summary: ImportSummary, name: string) => void };
 type WorkerMessage =
   | { readonly type: "progress"; readonly bytesRead: number; readonly totalBytes: number; readonly records: number }
   | { readonly type: "complete"; readonly summary: ImportSummary }
@@ -34,7 +31,6 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
       setError("That file is empty. Pick a valid Takeout export.");
       return;
     }
-
     workerRef.current?.terminate();
     const worker = new Worker(new URL("../ingestion/import.worker.ts", import.meta.url), { type: "module" });
     workerRef.current = worker;
@@ -70,12 +66,7 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
 
   return (
     <div className="import-wrap">
-      <input
-        ref={inputRef}
-        className="visually-hidden"
-        type="file"
-        accept=".json,application/json"
-        disabled={busy}
+      <input ref={inputRef} className="visually-hidden" type="file" accept=".json,application/json" disabled={busy}
         onChange={(event) => {
           handleFile(event.currentTarget.files?.[0]);
           event.currentTarget.value = "";
@@ -97,7 +88,7 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
       </label>
       {busy && (
         <div className="progress-wrap" aria-live="polite">
-          <div className="progress-track"><div className="progress-fill" style={{ width: progress + "%" }} /></div>
+          <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>
           <div className="progress-meta"><span>{progress.toFixed(0)}% · reading locally</span><span>{records.toLocaleString()} records</span></div>
         </div>
       )}

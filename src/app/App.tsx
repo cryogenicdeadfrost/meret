@@ -47,8 +47,8 @@ function Dashboard({ summary, fileName }: { summary: ImportSummary; fileName: st
         <div className="card-kicker">03 / ACTIVITY OVER TIME · UTC</div><h3>Your timeline</h3>
         <div className="activity-chart" role="img" aria-label="Daily event counts">
           {summary.dailyActivity.slice(-120).map((day) => (
-            <div className="activity-column" key={day.date} title={day.date + ": " + day.count + " events"}>
-              <span style={{ height: Math.max(3, (day.count / maxDay) * 100) + "%" }} />
+            <div className="activity-column" key={day.date} title={`${day.date}: ${day.count} events`}>
+              <span style={{ height: `${Math.max(3, (day.count / maxDay) * 100)}%` }} />
             </div>
           ))}
         </div>
@@ -67,7 +67,6 @@ function Dashboard({ summary, fileName }: { summary: ImportSummary; fileName: st
 
 export function App() {
   const [analysis, setAnalysis] = useState<{ summary: ImportSummary; name: string } | null>(null);
-
   return (
     <main className="shell">
       <nav className="topbar">
