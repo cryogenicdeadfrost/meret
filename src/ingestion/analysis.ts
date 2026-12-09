@@ -151,16 +151,14 @@ function recentTrack(item: TrackObservation): RecentTrack {
 
 function buildMusicAnalysis(stats: MutableAnalysis): MusicAnalysis {
   const returns = returnIntervals(stats.musicTracks);
-  const counts = new Map<string, number>();
-  for (const [key, observations] of stats.musicTracks) {
-    const first = observations[0];
-    counts.set(first.track, (counts.get(first.track) ?? 0) + observations.length);
+  const returningCounts = new Map<string, number>();
+  for (const observations of stats.musicTracks.values()) {
+    if (observations.length > 1) {
+      const title = observations[0].track;
+      returningCounts.set(title, (returningCounts.get(title) ?? 0) + observations.length);
+    }
   }
-  const returningHits = [...stats.musicTracks.values()]
-    .filter((items) => items.length > 1)
-    .map((items) => ({ name: items[0].track, count: items.length }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-    .slice(0, 12);
+  const returningHits = topItems(returningCounts, 12);
   const allObservations = [...stats.musicTracks.values()].flat();
   allObservations.sort((a, b) => b.timestampMs - a.timestampMs);
   const repeatEvents = allObservations.filter((item) => (stats.musicTracks.get(item.videoId ?? `${item.artist ?? "unknown-artist"}\u0000${item.track}`)?.length ?? 0) > 1).length;
@@ -168,7 +166,7 @@ function buildMusicAnalysis(stats: MutableAnalysis): MusicAnalysis {
   const longestReturns = [...returns].sort((a, b) => b.gapMs - a.gapMs).slice(0, 12);
   return {
     events: stats.music.events,
-    uniqueTracks: stats.music.videoIds.size || stats.musicTracks.size,
+    uniqueTracks: stats.musicTracks.size,
     uniqueTopicArtists: artistCounts.size,
     repeatRate: stats.music.events ? repeatEvents / stats.music.events : 0,
     medianReturnGapMs: median(returns.map((item) => item.gapMs)),
