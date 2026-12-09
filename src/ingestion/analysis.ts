@@ -30,6 +30,7 @@ interface MutableAnalysis {
   music: MutableDataset;
   youtube: MutableDataset;
   musicTracks: Map<string, TrackObservation[]>;
+  musicTrackKeys: Set<string>;
   topicArtists: Map<string, number>;
   nonTopicChannelEvents: number;
 }
@@ -45,7 +46,7 @@ function createDataset(): MutableDataset {
 function createAnalysis(): MutableAnalysis {
   return {
     totalRecords: 0, excludedCommunityPosts: 0, missingTimestamp: 0, missingTitle: 0, unknownSource: 0,
-    music: createDataset(), youtube: createDataset(), musicTracks: new Map(),
+    music: createDataset(), youtube: createDataset(), musicTracks: new Map(), musicTrackKeys: new Set(),
     topicArtists: new Map(), nonTopicChannelEvents: 0,
   };
 }
@@ -103,6 +104,7 @@ function collectMusic(event: NormalizedEvent, stats: MutableAnalysis): void {
   const dataset = stats.music;
   addDatasetEvent(event, dataset);
   const artist = topicArtist(event.rawChannel);
+  if (event.title) stats.musicTrackKeys.add(event.videoId ?? `${artist ?? "unknown-artist"}\\u0000${event.title}`);
   if (artist) stats.topicArtists.set(artist, (stats.topicArtists.get(artist) ?? 0) + 1);
   else if (event.rawChannel) stats.nonTopicChannelEvents += 1;
   const item = observation(event, artist);
@@ -168,7 +170,7 @@ function buildMusicAnalysis(stats: MutableAnalysis): MusicAnalysis {
   const latest = allObservations[0];
   return {
     events: stats.music.events,
-    uniqueTracks: stats.musicTracks.size,
+    uniqueTracks: stats.musicTrackKeys.size,
     uniqueTopicArtists: artistCounts.size,
     repeatRate: stats.music.events ? repeatEvents / stats.music.events : 0,
     medianReturnGapMs: median(returns.map((item) => item.gapMs)),
