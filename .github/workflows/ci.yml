@@ -12,15 +12,15 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm install
       - name: Dependency audit summary
         run: |
           npm audit --json > npm-audit.json || true
-          node -e 'const a=require("./npm-audit.json"); for (const [name, v] of Object.entries(a.vulnerabilities || {})) console.log(`${name}: ${v.severity}; direct=${v.isDirect}; range=${v.range}; fix=${JSON.stringify(v.fixAvailable)}`); console.log(`Totals: ${JSON.stringify(a.metadata?.vulnerabilities || {})}`)'
+          node -e 'const a=require("./npm-audit.json"); for (const [name, v] of Object.entries(a.vulnerabilities || {})) console.log(name + ": " + v.severity + "; direct=" + v.isDirect + "; range=" + v.range + "; fix=" + JSON.stringify(v.fixAvailable)); console.log("Totals: " + JSON.stringify(a.metadata?.vulnerabilities || {}))'
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
