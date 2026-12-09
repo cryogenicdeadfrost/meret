@@ -89,10 +89,10 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
       {busy && (
         <div className="progress-wrap" aria-live="polite">
           <div className="progress-track"><div className="progress-fill" style={{ width: `${progress}%` }} /></div>
-          <div className="progress-meta"><span>{progress.toFixed(0)}% · reading locally</span><span>{records.toLocaleString()} records</span></div>
+          <div className="progress-meta"><span>{progress.toFixed(0)}% · records processed</span><span>{records.toLocaleString()} records</span></div>
         </div>
       )}
-      <div className="import-caption"><FileJson size={14} /> Google Takeout · watch-history.json · parsed locally</div>
+      <div className="import-caption"><FileJson size={14} /> Google Takeout · watch-history.json</div>
       {error && <p className="error-message" role="alert">{error}</p>}
     </div>
   );

@@ -87,3 +87,32 @@ h1 em, .dashboard h2 em { font-family: "Playfair Display", serif; font-weight: 5
   .dashboard-heading { align-items: start; flex-direction: column; }
   .file-label { text-align: left; }
 }
+
+.dataset-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+.dataset-tabs button { display: inline-flex; align-items: center; gap: 9px; padding: 12px 16px; color: #9295a3; border: 1px solid transparent; border-bottom: 0; background: transparent; cursor: pointer; font-size: 12px; }
+.dataset-tabs button.active { color: #f0e5d1; border-color: var(--line); background: rgba(215,183,122,.07); }
+.dataset-tabs button span { color: var(--gold); font: 10px "DM Mono", monospace; }
+.full-card { margin-top: 16px; }
+.section-intro { color: #9295a3; font-size: 11px; line-height: 1.7; margin: -8px 0 22px; max-width: 680px; }
+.return-graph { display: grid; gap: 18px; }
+.return-heading, .return-dates { display: flex; justify-content: space-between; gap: 14px; }
+.return-heading { color: #d7d2c8; font-size: 11px; }
+.return-heading span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.return-heading strong { color: var(--gold); white-space: nowrap; font: 11px "DM Mono", monospace; }
+.return-track { height: 7px; background: rgba(255,255,255,.07); margin-top: 8px; overflow: hidden; }
+.return-track span { display: block; height: 100%; background: linear-gradient(90deg, rgba(215,183,122,.35), #d7b77a); }
+.return-dates { color: #777b89; font: 9px "DM Mono", monospace; margin-top: 6px; }
+.last-heard { display: flex; align-items: flex-start; gap: 13px; padding: 16px 0 20px; color: var(--gold); }
+.last-heard div { display: grid; gap: 5px; }
+.last-heard strong { color: #eee9dd; font-size: 14px; font-weight: 500; }
+.last-heard span, .last-heard small { color: #9295a3; font-size: 10px; }
+.sequence-kicker { padding-top: 15px; border-top: 1px solid var(--line); }
+.sequence-list { list-style: none; padding: 0; margin: 10px 0 0; }
+.sequence-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 10px; color: #c5c1b8; }
+.sequence-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sequence-list li small { color: #777b89; white-space: nowrap; }
+@media (max-width: 760px) {
+  .dataset-tabs button { flex: 1; justify-content: center; padding: 11px 6px; font-size: 10px; }
+  .return-dates { flex-direction: column; gap: 4px; }
+  .sequence-list li { align-items: flex-start; flex-direction: column; gap: 4px; }
+}
