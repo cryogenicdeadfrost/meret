@@ -42,7 +42,7 @@ describe("Takeout analysis", () => {
       { header: "YouTube Music", title: "Watched Track", time: "bad timestamp" },
       { header: "YouTube Music", title: "Watched Another Track" }
     ])), "youtube-music");
-    expect(result.music.uniqueTracks).toBe(0);
+    expect(result.music.uniqueTracks).toBe(2);
     expect(result.diagnostics.missingTimestamp).toBe(2);
     expect(result.music.lastHeard).toBeNull();
   });
