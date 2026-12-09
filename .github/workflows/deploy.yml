@@ -22,9 +22,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - run: npm install
       - run: npm run typecheck
       - run: npm run lint
