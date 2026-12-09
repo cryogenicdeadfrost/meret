@@ -31,6 +31,7 @@ interface MutableAnalysis {
   youtube: MutableDataset;
   musicTracks: Map<string, TrackObservation[]>;
   musicTrackKeys: Set<string>;
+  musicTrackCounts: Map<string, { title: string; count: number }>;
   topicArtists: Map<string, number>;
   nonTopicChannelEvents: number;
 }
@@ -46,7 +47,7 @@ function createDataset(): MutableDataset {
 function createAnalysis(): MutableAnalysis {
   return {
     totalRecords: 0, excludedCommunityPosts: 0, missingTimestamp: 0, missingTitle: 0, unknownSource: 0,
-    music: createDataset(), youtube: createDataset(), musicTracks: new Map(), musicTrackKeys: new Set(),
+    music: createDataset(), youtube: createDataset(), musicTracks: new Map(), musicTrackKeys: new Set(), musicTrackCounts: new Map(),
     topicArtists: new Map(), nonTopicChannelEvents: 0,
   };
 }
@@ -155,16 +156,13 @@ function recentTrack(item: TrackObservation): RecentTrack {
 function buildMusicAnalysis(stats: MutableAnalysis): MusicAnalysis {
   const returns = returnIntervals(stats.musicTracks);
   const returningCounts = new Map<string, number>();
-  for (const observations of stats.musicTracks.values()) {
-    if (observations.length > 1) {
-      const title = observations[0]?.track ?? "Unknown track";
-      returningCounts.set(title, (returningCounts.get(title) ?? 0) + observations.length);
-    }
+  for (const item of stats.musicTrackCounts.values()) {
+    if (item.count > 1) returningCounts.set(item.title, (returningCounts.get(item.title) ?? 0) + item.count);
   }
   const returningHits = topItems(returningCounts, 12);
   const allObservations = [...stats.musicTracks.values()].flat();
   allObservations.sort((a, b) => b.timestampMs - a.timestampMs);
-  const repeatEvents = allObservations.filter((item) => (stats.musicTracks.get(item.videoId ?? `${item.artist ?? "unknown-artist"}\u0000${item.track}`)?.length ?? 0) > 1).length;
+  const repeatEvents = [...stats.musicTrackCounts.values()].reduce((total, item) => total + (item.count > 1 ? item.count : 0), 0);
   const artistCounts = stats.topicArtists;
   const longestReturns = [...returns].sort((a, b) => b.gapMs - a.gapMs).slice(0, 12);
   const latest = allObservations[0];
