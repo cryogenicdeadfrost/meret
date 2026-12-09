@@ -146,7 +146,11 @@ function median(values: number[]): number | null {
   if (!values.length) return null;
   values.sort((a, b) => a - b);
   const middle = Math.floor(values.length / 2);
-  return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
+  const upper = values[middle];
+  if (upper === undefined) return null;
+  if (values.length % 2) return upper;
+  const lower = values[middle - 1];
+  return lower === undefined ? upper : (lower + upper) / 2;
 }
 
 function recentTrack(item: TrackObservation): RecentTrack {
