@@ -106,7 +106,7 @@ function collectMusic(event: NormalizedEvent, stats: MutableAnalysis): void {
   addDatasetEvent(event, dataset);
   const artist = topicArtist(event.rawChannel);
   if (event.title) {
-    const identity = event.videoId ?? `${artist ?? "unknown-artist"}\\u0000${event.title}`;
+    const identity = event.videoId ?? `${artist ?? "unknown-artist"}\u0000${event.title}`;
     stats.musicTrackKeys.add(identity);
     const current = stats.musicTrackCounts.get(identity);
     stats.musicTrackCounts.set(identity, { title: event.title, count: (current?.count ?? 0) + 1 });
