@@ -14,12 +14,15 @@ describe("research experiment snapshot",()=>{
     const result=buildResearchSnapshot(Array.from({length:14},(_,i)=>event(`Track ${i}`,i)));
     expect(result.recentTen).toHaveLength(10);
     expect(result.recentTen[0]?.track).toBe("Track 13");
-    expect(result.recentTen[9]?.track).toBe("Track 4");\n    expect(result.recentTenUniqueTracks).toBe(10);\n    expect(result.recentTenRepeatEvents).toBe(0);
+    expect(result.recentTen[9]?.track).toBe("Track 4");
+    expect(result.recentTenUniqueTracks).toBe(10);
+    expect(result.recentTenRepeatEvents).toBe(0);
   });
   it("aggregates repeat-aware activation and consecutive return gaps",()=>{
     const result=buildResearchSnapshot([event("A",0),event("B",1),event("A",2),event("A",3)]);
     expect(result.activationTop[0]?.title).toBe("A");
-    expect(result.returnGapsMs).toEqual([2*86_400_000,86_400_000]);\n    expect(result.recentTenUniqueTracks).toBe(3);
+    expect(result.returnGapsMs).toEqual([2*86_400_000,86_400_000]);
+    expect(result.recentTenUniqueTracks).toBe(3);
   });
   it("counts directed transitions only within the same day and 90-minute window",()=>{
     const result=buildResearchSnapshot([event("A",0),event("B",0,10),event("A",1),event("B",1,120)]);
