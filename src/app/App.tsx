@@ -100,7 +100,7 @@ function pearson(x:number[],y:number[]) {
   for(let i=0;i<x.length;i++){const dx=(x[i]??0)-mx,dy=(y[i]??0)-my;n+=dx*dy;xx+=dx*dx;yy+=dy*dy;}
   return xx&&yy?n/Math.sqrt(xx*yy):null;
 }
-function canonicalTrackKey(event:MusicEvent) {
+function canonicalTrackKey(event:Pick<RecentTrack,"track"|"artist">) {
   const title=event.track.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
   return `${(event.artist??"").normalize("NFKC").toLocaleLowerCase()}\u0000${title}`;
 }
