@@ -74,7 +74,7 @@ function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; event
   for (const event of own) {
     const key = event.track.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const previous = counts.get(key);
-    counts.set(key, { track: { key, title: event.track, videoId: event.videoId, url: event.url, count: 0, firstHeard: event.timestamp, lastHeard: event.timestamp }, count: (previous?.count ?? 0) + 1 });
+    counts.set(key, { track: { key, title: previous?.track.title ?? event.track, videoId: previous?.track.videoId ?? event.videoId, url: previous?.track.url ?? event.url, count: 0, firstHeard: previous?.track.firstHeard ?? event.timestamp, lastHeard: event.timestamp }, count: (previous?.count ?? 0) + 1 });
   }
   const tracks = [...counts.values()].map((item) => ({ ...item.track, count: item.count })).sort((a,b) => b.count-a.count || a.title.localeCompare(b.title));
   const hourly = Array.from({ length: 24 }, (_, hour) => own.filter((event) => event.hour === hour).length);
@@ -172,7 +172,7 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
       <article className="analysis-card"><SectionTitle index="05" eyebrow="REPEATING ORDER" title="Tracks that follow each other" detail="Adjacent recorded events on the same local date, no more than 90 minutes apart."/>
         {pairs.slice(0,10).map((p,i)=><div className="pattern-row" key={i}><span>{p.first.track}</span><b>→</b><span>{p.second.track}</span><strong>{p.count}×</strong></div>)}
       </article>
-      <article className="analysis-card"><SectionTitle index="06" eyebrow="PATTERN CLUSTERS" title="Three recurring day shapes" detail="K-means over 24-hour event-share vectors. Clusters describe timing, not genre or taste."/>
+      <article className="analysis-card"><SectionTitle index="06" eyebrow="PATTERN CLUSTERS" title="Three recurring day shapes" detail="K-means over 24-hour event-share vectors. Clusters describe timing across the full imported history, not genre or taste."/>
         {music.patternClusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {formatNumber(c.events)} events · peak {String(c.peakHour).padStart(2,"0")}:00</small></div><MiniBars values={c.hourlyProfile}/></div>)}
         {!music.patternClusters.length&&<p className="empty-state">At least three distinct dates are needed for clustering.</p>}
       </article>
@@ -242,7 +242,7 @@ function PatternsPage({ music, events }: { music: MusicAnalysis; events: readonl
   return <section className="page-panel"><SectionTitle index="SEQUENCE LAB" eyebrow="TEMPORAL STRUCTURE" title="How one track leads to another" detail="The source is an event log, so these are recorded transitions and co-occurrences, not proof of uninterrupted playback."/>
     <article className="analysis-card wide-card"><SectionTitle index="P1" eyebrow="DIRECTED TRACK GRAPH" title="The songs that lead into other songs" detail="Each arrow is a repeated adjacent-event transition on the same date, with no more than 90 minutes between recorded events. Edge thickness represents frequency."/><TrackNetwork pairs={pairs}/></article>
     <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="P2" eyebrow="ORDERED TRANSITIONS" title="Top A → B sequences"/>{pairs.slice(0,15).map((p,i)=><div className="transition-card" key={i}><div><strong>{p.first.track}</strong><span>{p.second.track}</span></div><div className="transition-meta"><b>{p.count}×</b><small>median gap {gapLabel(p.medianGapMs)}</small></div></div>)}</article>
-      <article className="analysis-card"><SectionTitle index="P3" eyebrow="UNSUPERVISED" title="Recurring day profiles"/>{clusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {c.events} events</small></div><MiniBars values={c.hourlyProfile}/></div>)}<p className="metric-footnote">K-means uses hourly event proportions. These are timing clusters, not mood or genre labels.</p></article></div>
+      <article className="analysis-card"><SectionTitle index="P3" eyebrow="UNSUPERVISED" title="Recurring day profiles"/>{clusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {c.events} events</small></div><MiniBars values={c.hourlyProfile}/></div>)}<p className="metric-footnote">K-means uses hourly event proportions. These are timing clusters across the full imported history, not mood or genre labels.</p></article></div>
     <article className="analysis-card wide-card"><SectionTitle index="P4" eyebrow="MODEL NOTES" title="How to read this graph"/><p className="metric-footnote">Nodes represent track identities. A → B means B was the next recorded music event after A under the 90-minute same-day rule. It does not prove that A finished before B started. Repeated edges are stronger historical associations, not causal influence.</p></article>
   </section>;
 }
