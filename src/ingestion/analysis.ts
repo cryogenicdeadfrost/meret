@@ -202,7 +202,7 @@ function buildArtistProfiles(timeline: MusicEvent[]): ArtistProfile[] {
     if (!event.artist) continue;
     const profile = artists.get(event.artist) ?? { events: [], tracks: new Map<string, MusicEvent[]>() };
     profile.events.push(event);
-    const key = trackIdentity(event.videoId, event.artist, event.track);
+    const key = `${event.artist.toLocaleLowerCase()}\u0000${event.track.normalize("NFKC").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim()}`;
     const tracks = profile.tracks.get(key) ?? [];
     tracks.push(event);
     profile.tracks.set(key, tracks);
@@ -322,9 +322,58 @@ function buildPatternClusters(timeline: MusicEvent[]): PatternCluster[] {
   }).filter((cluster) => cluster.days > 0).sort((a, b) => b.days - a.days);
 }
 
+
+const SESSION_BREAK_MS = 45 * 60_000;
+
+function buildSessions(timeline: MusicEvent[]): import("../types/analysis").ListeningSession[] {
+  if (!timeline.length) return [];
+  const sorted = [...timeline].sort((a, b) => a.timestampMs - b.timestampMs);
+  const sessions: import("../types/analysis").ListeningSession[] = [];
+  let group: MusicEvent[] = [];
+  const flush = () => {
+    if (!group.length) return;
+    const first = group[0], last = group[group.length - 1];
+    if (!first || !last) return;
+    const unique = new Map<string, MusicEvent>();
+    for (const event of group) unique.set(trackIdentity(event.videoId, event.artist, event.track), event);
+    sessions.push({
+      id: `${first.timestamp}:${last.timestamp}:${group.length}`,
+      dayKey: first.dayKey, start: first.timestamp, end: last.timestamp,
+      startMs: first.timestampMs, endMs: last.timestampMs,
+      observedSpanMs: Math.max(0, last.timestampMs - first.timestampMs),
+      eventCount: group.length, uniqueTracks: unique.size,
+      tracks: [...unique.values()].map(recentTrack),
+      startHour: first.hour, endHour: last.hour,
+    });
+    group = [];
+  };
+  for (const event of sorted) {
+    const previous = group[group.length - 1];
+    if (previous && event.timestampMs - previous.timestampMs > SESSION_BREAK_MS) flush();
+    group.push(event);
+  }
+  flush();
+  return sessions;
+}
+
+function buildDayparts(timeline: MusicEvent[], sessions: import("../types/analysis").ListeningSession[]) {
+  const ranges = [
+    { label: "Night · 00–05", test: (h: number) => h < 6 },
+    { label: "Morning · 06–11", test: (h: number) => h >= 6 && h < 12 },
+    { label: "Afternoon · 12–17", test: (h: number) => h >= 12 && h < 18 },
+    { label: "Evening · 18–23", test: (h: number) => h >= 18 },
+  ];
+  return ranges.map((range) => ({
+    label: range.label,
+    events: timeline.filter((event) => range.test(event.hour)).length,
+    sessions: sessions.filter((session) => range.test(session.startHour)).length,
+  }));
+}
+
 function buildMusicAnalysis(stats: MutableAnalysis): MusicAnalysis {
   const timeline = stats.timeline.sort((a, b) => a.timestampMs - b.timestampMs);
   const returns = returnIntervals(stats.musicTracks);
+  const sessions = buildSessions(timeline);
   const returningCounts = new Map<string, number>();
   for (const item of stats.musicTrackCounts.values()) {
     if (item.count > 1) returningCounts.set(item.title, (returningCounts.get(item.title) ?? 0) + item.count);
@@ -373,6 +422,11 @@ function buildMusicAnalysis(stats: MutableAnalysis): MusicAnalysis {
     playlists: pairs.playlists,
     patternClusters: buildPatternClusters(timeline),
     dailyUniqueCorrelation,
+    sessions,
+    longestSession: [...sessions].sort((a, b) => b.observedSpanMs - a.observedSpanMs)[0] ?? null,
+    medianSessionSpanMs: median(sessions.map((session) => session.observedSpanMs)),
+    daypartActivity: buildDayparts(timeline, sessions),
+    repeatIntervalsMs: returns.map((item) => item.gapMs),
     dateRange: { first: timeline[0]?.timestamp ?? null, last: timeline[timeline.length - 1]?.timestamp ?? null },
   };
 }
