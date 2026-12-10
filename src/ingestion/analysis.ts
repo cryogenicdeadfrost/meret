@@ -50,12 +50,12 @@ function createAnalysis(): MutableAnalysis {
 
 function cleanMusicTitle(value: string): string {
   return value
-    .replace(/^(Watched|Viewed)\\s+/i, "")
-    .replace(/\\s*[[(]\\s*(?:official\\s+)?(?:lyric\\s+)?(?:music\\s+)?video\\s*[)\\]]/gi, " ")
-    .replace(/\\s*[-|]\\s*(?:official\\s+)?(?:lyric\\s+)?(?:music\\s+)?video(?:\\s*\\|.*)?$/i, "")
-    .replace(/\\s*[[(]\\s*(?:official\\s+)?(?:audio|lyrics?|visualizer)\\s*[)\\]]/gi, " ")
-    .replace(/\\s+/g, " ")
-    .replace(/^[\\s|:-]+|[\\s|:-]+$/g, "")
+    .replace(/^(Watched|Viewed)\s+/i, "")
+    .replace(/\s*[[(]\s*(?:official\s+)?(?:lyric\s+)?(?:music\s+)?video\s*[)\]]/gi, " ")
+    .replace(/\s*[-|]\s*(?:official\s+)?(?:lyric\s+)?(?:music\s+)?video(?:\s*\|.*)?$/i, "")
+    .replace(/\s*[[(]\s*(?:official\s+)?(?:audio|lyrics?|visualizer)\s*[)\]]/gi, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s|:-]+|[\s|:-]+$/g, "")
     .trim();
 }
 
@@ -91,12 +91,12 @@ function dailyItems(counts: Map<string, number>): DailyCount[] {
 
 function topicArtist(channel: string | null): string | null {
   if (!channel) return null;
-  const match = channel.match(/^(.+?)\\s+-\\s+Topic$/i);
+  const match = channel.match(/^(.+?)\s+-\s+Topic$/i);
   return match?.[1]?.trim() || null;
 }
 
 function trackIdentity(videoId: string | null, artist: string | null, title: string): string {
-  return videoId ?? `${artist ?? "unknown-artist"}\\u0000${title.toLocaleLowerCase()}`;
+  return videoId ?? `${artist ?? "unknown-artist"}\u0000${title.toLocaleLowerCase()}`;
 }
 
 function recentTrack(item: MusicEvent): RecentTrack {
@@ -224,7 +224,7 @@ function buildTransitions(timeline: MusicEvent[]): { transitions: TrackPair[]; p
   const addPair = (map: typeof transitions, first: MusicEvent, second: MusicEvent) => {
     const firstKey = trackIdentity(first.videoId, first.artist, first.track);
     const secondKey = trackIdentity(second.videoId, second.artist, second.track);
-    const key = `${firstKey}\\u0001${secondKey}`;
+    const key = `${firstKey}\u0001${secondKey}`;
     const current = map.get(key) ?? { first, second, gaps: [], sameHour: 0 };
     current.gaps.push(second.timestampMs - first.timestampMs);
     if (first.hour === second.hour) current.sameHour += 1;
