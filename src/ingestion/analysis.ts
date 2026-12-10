@@ -110,7 +110,7 @@ function collectMusic(event: NormalizedEvent, rawTitle: string, stats: MutableAn
   else if (event.rawChannel) stats.nonTopicChannelEvents += 1;
   if (!event.title || event.timestampMs === null) {
     if (event.title) {
-      const title = cleanMusicTitle(event.title);
+      const title = cleanMusicTitle(event.title, artist);
       const identity = trackIdentity(event.videoId, artist, title);
       const current = stats.musicTrackCounts.get(identity);
       stats.musicTrackCounts.set(identity, { title, count: (current?.count ?? 0) + 1 });
