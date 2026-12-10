@@ -21,7 +21,7 @@ export interface ResearchSnapshot {
   readonly tracks: number;
   readonly artists: number;
   readonly latestMs: number | null;
-  readonly recentTen: readonly MusicEvent[];
+  readonly recentTen: readonly MusicEvent[];\n  readonly recentTenUniqueTracks: number;\n  readonly recentTenRepeatEvents: number;
   readonly activationTop: readonly ResearchTrack[];
   readonly transitions: readonly ResearchTransition[];
   readonly returnGapsMs: readonly number[];
@@ -123,7 +123,7 @@ export function buildResearchSnapshot(input: readonly MusicEvent[]): ResearchSna
   }
   const hasBothWindows = events.some(e => e.timestampMs >= split) && events.some(e => e.timestampMs >= lower && e.timestampMs < split);
   const artistDriftJs = hasBothWindows ? jsDivergence(recentCounts, priorCounts) : null;
-  const activationTop = [...tracks.entries()].map(([key, value]) => ({
+  const recentTen = events.slice(-10).reverse();\n  const recentTenUniqueTracks = new Set(recentTen.map(researchTrackKey)).size;\n  const activationTop = [...tracks.entries()].map(([key, value]) => ({
     key, title: value.event.track, artist: value.event.artist, videoId: value.event.videoId, url: value.event.url,
     count: value.count, activation: Math.log1p(value.activation), lastSeenMs: value.lastSeenMs,
   })).sort((a, b) => b.activation - a.activation).slice(0, 10);
@@ -133,7 +133,7 @@ export function buildResearchSnapshot(input: readonly MusicEvent[]): ResearchSna
 
   return {
     events: events.length, tracks: tracks.size, artists: artistCounts.size, latestMs,
-    recentTen: events.slice(-10).reverse(), activationTop, transitions: topTransitions,
+    recentTen, recentTenUniqueTracks, recentTenRepeatEvents: recentTen.length - recentTenUniqueTracks, activationTop, transitions: topTransitions,
     returnGapsMs: gaps, hourlyEntropy, hourlyEntropyNormalized: hourlyEntropy / Math.log(24),
     burstiness, artistDriftJs, artistDriftDays: 30,
   };
