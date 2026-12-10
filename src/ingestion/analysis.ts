@@ -197,11 +197,12 @@ function pearson(x: number[], y: number[]): number | null {
 }
 
 function buildArtistProfiles(timeline: MusicEvent[]): ArtistProfile[] {
-  const artists = new Map<string, { events: MusicEvent[]; tracks: Map<string, MusicEvent[]> }>();
+  const artists = new Map<string, { events: MusicEvent[]; tracks: Map<string, MusicEvent[]>; hourlyActivity: number[] }>();
   for (const event of timeline) {
     if (!event.artist) continue;
-    const profile = artists.get(event.artist) ?? { events: [], tracks: new Map<string, MusicEvent[]>() };
+    const profile = artists.get(event.artist) ?? { events: [], tracks: new Map<string, MusicEvent[]>(), hourlyActivity: Array.from({ length: 24 }, () => 0) };
     profile.events.push(event);
+    profile.hourlyActivity[event.hour] = (profile.hourlyActivity[event.hour] ?? 0) + 1;
     const key = `${event.artist.toLocaleLowerCase()}\u0000${event.track.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()}`;
     const tracks = profile.tracks.get(key) ?? [];
     tracks.push(event);
@@ -217,7 +218,7 @@ function buildArtistProfiles(timeline: MusicEvent[]): ArtistProfile[] {
         count: observations.length, firstHeard: first?.timestamp ?? "", lastHeard: last?.timestamp ?? "",
       };
     }).sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
-    const hourlyActivity = Array.from({ length: 24 }, (_, hour) => profile.events.filter((event) => event.hour === hour).length);
+    const hourlyActivity = profile.hourlyActivity;
     return {
       name, events: profile.events.length, uniqueTracks: tracks.length,
       mostPlayed: tracks[0] ?? null, tracks, hourlyActivity,

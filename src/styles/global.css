@@ -286,3 +286,10 @@ h1 em, .dashboard h2 em { font-family: "Playfair Display", serif; font-weight: 5
 @media(max-width:760px){.shell{width:calc(100% - 24px)}.dashboard{padding-top:26px}.dashboard-controls{gap:10px}.dashboard-controls .dataset-tabs{width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}.dashboard-controls .dataset-tabs button{flex:0 0 auto;padding:10px 11px;font-size:11px}.range-switch{display:flex;width:100%;overflow-x:auto;align-items:center;gap:6px;padding-bottom:5px}.range-switch button,.date-filter{flex:0 0 auto}.analysis-card{padding:17px 14px}.metrics-grid .metric{padding:14px 12px}.metric strong{font-size:clamp(20px,6vw,28px);overflow-wrap:anywhere}.chart-toolbar{align-items:flex-start}.chart-footer{flex-wrap:wrap}.chart-stat-strip{width:100%;justify-content:space-between}.forecast-hero{align-items:flex-start;flex-direction:column;padding:19px}.forecast-stamp{justify-items:start}.forecast-grid{grid-template-columns:1fr}.forecast-card{padding:16px}.network-legend{font-size:8px}}
 @media(max-width:420px){.shell{width:calc(100% - 18px)}.forecast-track{grid-template-columns:25px minmax(0,1fr) 32px;gap:7px}.forecast-track-main strong{font-size:11px}.forecast-track-main small{font-size:8px}.heatmap-grid{min-width:690px}}
 @media(prefers-reduced-motion:reduce){.heat-cell,.scatter-point,.network-edge,.network-node circle,.forecast-meter i,.daily-spark i{transition:none!important}}
+
+
+/* Forecast v3: model evaluation */
+.backtest-detail { display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; padding:14px 0 2px; border-top:1px solid var(--line); color:#8999ad; font-size:10px; }
+.backtest-detail span { display:inline-flex; align-items:center; gap:7px; }
+.backtest-detail b { color:var(--gold); font:600 16px "DM Mono",monospace; }
+@media(max-width:680px) { .backtest-detail { display:grid; grid-template-columns:1fr; gap:8px; } }
