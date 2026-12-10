@@ -179,6 +179,16 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
       <div className="correlation-readout"><strong>{corr===null?"—":corr.toFixed(3)}</strong><span>{corr===null?"Not enough variation":Math.abs(corr)>=.7?"Strong linear association":Math.abs(corr)>=.35?"Moderate linear association":"Weak linear association"}</span></div>
       <p className="metric-footnote">This measures association only. Takeout contains event timestamps but no reliable play duration, completion, pause, or attention signal. It cannot establish that time of day causes a listening choice, or estimate hours heard.</p>
     </article>
+
+    <div className='analysis-grid'>
+      <article className='analysis-card'><SectionTitle index='08' eyebrow='SESSION DETECTION' title='Longest observed music stretch' detail='A session ends after 45 minutes without a recorded event. Span is first-to-last event, not verified playback time.'/>
+        <div className='session-highlight'><strong>{music.longestSession?gapLabel(music.longestSession.observedSpanMs):'—'}</strong><span>Longest observed session span</span><small>{music.longestSession?formatNumber(music.longestSession.eventCount)+' events · '+music.longestSession.dayKey:'No sessions'}</small></div>
+        <div className='rank-row'><span>Detected sessions</span><strong>{formatNumber(music.sessions.length)}</strong></div><div className='rank-row'><span>Median observed span</span><strong>{music.medianSessionSpanMs===null?'—':gapLabel(music.medianSessionSpanMs)}</strong></div>
+        {music.sessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs).slice(0,5).map((s,i)=><div className='session-row' key={s.id}><span>#{i+1} · {s.dayKey} · {s.eventCount} events</span><strong>{gapLabel(s.observedSpanMs)}</strong></div>)}
+      </article><article className='analysis-card'><SectionTitle index='09' eyebrow='DAYPART SIGNATURE' title='When sessions begin' detail='Sessions are grouped by their local start hour.'/>
+        {music.daypartActivity.map(p=><div className='rank-row' key={p.label}><span>{p.label}<small className='subrank'>{p.events} events</small></span><strong>{p.sessions} sessions</strong></div>)}
+      </article></div>
+    <article className='analysis-card wide-card'><SectionTitle index='10' eyebrow='SCATTER / CORRELATION' title='Daily volume against track variety' detail='Hover a point to inspect its date, event count and distinct track count. Dashed line is a descriptive least-squares fit.'/><ScatterPlot events={events}/></article>
   </>;
 }
 
