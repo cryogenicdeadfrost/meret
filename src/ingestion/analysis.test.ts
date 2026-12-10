@@ -93,4 +93,19 @@ describe("Takeout analysis", () => {
     expect(result.youtube.events).toBe(1);
   });
 
+
+  it("segments timestamped events into inactivity-delimited sessions and exposes the longest observed span", async () => {
+    const result = await analyseTakeout(asFile(JSON.stringify([
+      { header: "YouTube Music", title: "Watched First", titleUrl: "https://music.youtube.com/watch?v=one", time: "2025-01-01T08:00:00Z" },
+      { header: "YouTube Music", title: "Watched Second", titleUrl: "https://music.youtube.com/watch?v=two", time: "2025-01-01T09:00:00Z" },
+      { header: "YouTube Music", title: "Watched Third", titleUrl: "https://music.youtube.com/watch?v=three", time: "2025-01-01T09:30:00Z" },
+      { header: "YouTube Music", title: "Watched Later", titleUrl: "https://music.youtube.com/watch?v=four", time: "2025-01-01T12:00:00Z" }
+    ])), "youtube-music");
+    expect(result.music.sessions).toHaveLength(2);
+    expect(result.music.sessions[0]?.eventCount).toBe(3);
+    expect(result.music.sessions[0]?.observedSpanMs).toBe(90 * 60_000);
+    expect(result.music.longestSession?.eventCount).toBe(3);
+    expect(result.music.daypartActivity.reduce((sum, item) => sum + item.sessions, 0)).toBe(2);
+  });
+
 });
