@@ -231,22 +231,20 @@ function ArtistsPage({ artists, events, onSelect }: { artists: readonly ArtistPr
   </section>;
 }
 
-function PatternsPage({ events }: { events: readonly MusicEvent[] }) {
-  const pairs=useMemo(()=>derivePairs(events),[events]);
-  const clusters=useMemo(()=>clusterDays(events),[events]);
-  const byDay=new Map<string,MusicEvent[]>();for(const e of events){const a=byDay.get(e.dayKey)??[];a.push(e);byDay.set(e.dayKey,a);}
-  const daily=[...byDay.values()];
-  const corr=pearson(daily.map(x=>x.length),daily.map(x=>new Set(x.map(e=>e.videoId??e.track)).size));
+function PatternsPage({ music }: { music: MusicAnalysis }) {
+  const pairs=music.transitions;
+  const clusters=music.patternClusters;
+  
   return <section className="page-panel"><SectionTitle index="SEQUENCE LAB" eyebrow="TEMPORAL STRUCTURE" title="How one track leads to another" detail="The source is an event log, so these are recorded transitions and co-occurrences, not proof of uninterrupted playback."/>
-    <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="P1" eyebrow="ORDERED TRANSITIONS" title="A → B, in that order"/>{pairs.transitions.map((p,i)=><div className="transition-card" key={i}><div><strong>{p.first.track}</strong><span>{p.second.track}</span></div><div className="transition-meta"><b>{p.count}×</b><small>median gap {gapLabel(p.medianGapMs)}</small></div></div>)}</article>
-      <article className="analysis-card"><SectionTitle index="P2" eyebrow="UNSUPERVISED" title="Recurring day profiles"/>{clusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {c.events} events</small></div><MiniBars values={c.profile}/></div>)}
-        <p className="metric-footnote">K-means uses 24 hourly proportions per day, K=3 and deterministic initialization. No genre, mood, audio features or external metadata are fabricated.</p></article></div>
-    <article className="analysis-card wide-card"><SectionTitle index="P3" eyebrow="STATISTICAL ASSOCIATION" title="Daily volume vs track variety"/><div className="correlation-readout"><strong>{corr===null?"—":corr.toFixed(3)}</strong><span>Pearson r</span></div><p className="metric-footnote">No causal conclusion. No duration field exists in this Takeout export, so duration-based correlation and listening-hour estimates are unavailable.</p></article>
+    <article className="analysis-card wide-card"><SectionTitle index="P1" eyebrow="DIRECTED TRACK GRAPH" title="The songs that lead into other songs" detail="Each arrow is a repeated adjacent-event transition on the same date, with no more than 90 minutes between recorded events. Edge thickness represents frequency."/><TrackNetwork pairs={pairs}/></article>
+    <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="P2" eyebrow="ORDERED TRANSITIONS" title="Top A → B sequences"/>{pairs.slice(0,15).map((p,i)=><div className="transition-card" key={i}><div><strong>{p.first.track}</strong><span>{p.second.track}</span></div><div className="transition-meta"><b>{p.count}×</b><small>median gap {gapLabel(p.medianGapMs)}</small></div></div>)}</article>
+      <article className="analysis-card"><SectionTitle index="P3" eyebrow="UNSUPERVISED" title="Recurring day profiles"/>{clusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {c.events} events</small></div><MiniBars values={c.hourlyProfile}/></div>)}<p className="metric-footnote">K-means uses hourly event proportions. These are timing clusters, not mood or genre labels.</p></article></div>
+    <article className="analysis-card wide-card"><SectionTitle index="P4" eyebrow="MODEL NOTES" title="How to read this graph"/><p className="metric-footnote">Nodes represent track identities. A → B means B was the next recorded music event after A under the 90-minute same-day rule. It does not prove that A finished before B started. Repeated edges are stronger historical associations, not causal influence.</p></article>
   </section>;
 }
 
-function PlaylistsPage({ events }: { events: readonly MusicEvent[] }) {
-  const pairs=useMemo(()=>derivePairs(events).playlists,[events]);
+function PlaylistsPage({ music }: { music: MusicAnalysis }) {
+  const pairs=music.playlists;
   const groups=useMemo(()=>{
     const map=new Map<string,{anchor:RecentTrack; neighbours:Map<string,{track:RecentTrack;count:number}>}>();
     const add=(anchor:RecentTrack,other:RecentTrack,count:number)=>{
@@ -292,11 +290,11 @@ function MusicDashboard({ summary, fileName }: { summary: ImportSummary; fileNam
   const events=useMemo(()=>timeline.filter(e=>e.timestampMs>=fromMs&&e.timestampMs<=toMs),[timeline,fromMs,toMs]);
   const selected=selectedArtist?summary.music.artists.find(a=>a.name===selectedArtist):undefined;
   const rangeLabel=customFrom||customTo?"CUSTOM RANGE":range==="all"?"FULL HISTORY":range==="90d"?"LAST 90 DAYS":range==="30d"?"LAST 30 DAYS":"LAST 7 DAYS";
-  const nav: {id:Page;label:string;icon:typeof Music2}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"artists",label:"Artists",icon:Users},{id:"patterns",label:"Patterns",icon:Layers3},{id:"playlists",label:"Session playlists",icon:Disc3},{id:"data",label:"Raw events",icon:Radio}];
+  const nav: {id:Page;label:string;icon:typeof Music2}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"artists",label:"Artists",icon:Users},{id:"patterns",label:"Patterns",icon:Layers3},{id:"playlists",label:"Session playlists",icon:Disc3},{id:"forecast",label:"Next up",icon:TrendingUp},{id:"data",label:"Raw events",icon:Radio}];
   return <section className="dashboard">
     <div className="dashboard-heading"><div><div className="eyebrow"><span className="eyebrow-line"/> HISTORY ANALYSED / {rangeLabel}</div><h2>Your music,<br/><em>under the microscope.</em></h2></div><p className="file-label">{fileName} · {formatNumber(summary.totalRecords)} source records</p></div>
     <div className="dashboard-controls"><div className="dataset-tabs" role="tablist" aria-label="Analysis section">{nav.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setSelectedArtist(null);}}><Icon size={14}/>{item.label}</button>;})}</div><div className="range-switch" aria-label="Analysis date range">{(["all","90d","30d","7d"] as const).map(v=><button type="button" key={v} className={range===v?"active":""} onClick={()=>{setRange(v);setCustomFrom("");setCustomTo("");setSelectedArtist(null);}}>{v==="all"?"All time":v==="90d"?"90 days":v==="30d"?"30 days":"7 days"}</button>)}<label className="date-filter">FROM <input type="datetime-local" value={customFrom} onChange={e=>{setCustomFrom(e.target.value);setRange("all");}}/></label><label className="date-filter">TO <input type="datetime-local" value={customTo} onChange={e=>{setCustomTo(e.target.value);setRange("all");}}/></label></div></div>
-    {selected&&page==="artists"?<ArtistDetail artist={selected} events={events} onBack={()=>setSelectedArtist(null)}/>:page==="overview"?<Overview events={events} music={summary.music}/>:page==="artists"?<ArtistsPage artists={summary.music.artists} events={events} onSelect={setSelectedArtist}/>:page==="patterns"?<PatternsPage events={events}/>:page==="playlists"?<PlaylistsPage events={events}/>:<DataPage events={events}/>}
+    {selected&&page==="artists"?<ArtistDetail artist={selected} events={events} onBack={()=>setSelectedArtist(null)}/>:page==="overview"?<Overview events={events} music={summary.music}/>:page==="artists"?<ArtistsPage artists={summary.music.artists} events={events} onSelect={setSelectedArtist}/>:page==="patterns"?<PatternsPage music={summary.music}/>:page==="playlists"?<PlaylistsPage music={summary.music}/>:page==="forecast"?<ForecastPage events={events}/>:<DataPage events={events}/>}
     <div className="diagnostics"><span><strong>{formatNumber(summary.diagnostics.missingTimestamp)}</strong> missing timestamps</span><span><strong>{formatNumber(summary.diagnostics.missingTitle)}</strong> missing titles</span><span><strong>{formatNumber(summary.diagnostics.excludedCommunityPosts)}</strong> community posts excluded</span><span>Time zone: device local</span></div>
     <p className="caveat"><Activity size={13}/> Takeout records events, not verified full plays. No listening minutes or causal claims are inferred. All song links open YouTube Music.</p>
   </section>;
