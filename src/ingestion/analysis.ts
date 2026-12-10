@@ -48,15 +48,22 @@ function createAnalysis(): MutableAnalysis {
   };
 }
 
-function cleanMusicTitle(value: string): string {
-  return value
-    .replace(/^(Watched|Viewed)\s+/i, "")
-    .replace(/\s*[[(]\s*(?:official\s+)?(?:lyric\s+)?(?:music\s+)?video\s*[)\]].*$/gi, " ")
-    .replace(/\s*[-|]\s*(?:official\s+)?(?:lyric\s+)?(?:music\s+)?video(?:\s*\|.*)?$/i, "")
-    .replace(/\s*[[(]\s*(?:official\s+)?(?:audio|lyrics?|visualizer)\s*[)\]]/gi, " ")
+function cleanMusicTitle(value: string, artist: string | null): string {
+  let title = value.replace(/^(Watched|Viewed)\s+/i, "");
+  title = title
+    .replace(/\s*[\[(［【]\s*[^)\]］】]*(?:official\s+)?(?:music\s+)?(?:lyric\s+)?video[^)\]］】]*[)\]］】].*$/i, " ")
+    .replace(/\s*[-|]\s*(?:official\s+)?(?:music\s+)?(?:lyric\s+)?video(?:\s*\|.*)?$/i, "")
+    .replace(/\s*[\[(［【]\s*(?:official\s+)?(?:audio|lyrics?|lyric\s+video|visualizer)[^)\]］】]*[)\]］】]/gi, " ")
     .replace(/\s+/g, " ")
     .replace(/^[\s|:-]+|[\s|:-]+$/g, "")
     .trim();
+  if (artist && title.toLocaleLowerCase().startsWith(artist.toLocaleLowerCase())) {
+    const remainder = title.slice(artist.length);
+    if (/^\s*(?:,\s*[^|–-]+)?\s*[-–|:]\s*/.test(remainder)) {
+      title = remainder.replace(/^\s*(?:,\s*[^|–-]+)?\s*[-–|:]\s*/, "");
+    }
+  }
+  return title.trim();
 }
 
 function addDaily(dataset: MutableDataset, timestampMs: number): void {
@@ -117,7 +124,7 @@ function collectMusic(event: NormalizedEvent, rawTitle: string, stats: MutableAn
     }
     return;
   }
-  const title = cleanMusicTitle(event.title);
+  const title = cleanMusicTitle(event.title, artist);
   if (!title) return;
   const date = new Date(event.timestampMs);
   const timestamp = date.toISOString();
