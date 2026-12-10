@@ -228,7 +228,7 @@ function ArtistsPage({ events, onSelect }: { events: readonly MusicEvent[]; onSe
 function PatternsPage({ music, events }: { music: MusicAnalysis; events: readonly MusicEvent[] }) {
   const pairs=useMemo(()=>{
     const map=new Map<string,{first:RecentTrack;second:RecentTrack;gaps:number[]}>();
-    for(let i=1;i<events.length;i++){const a=events[i-1],b=events[i];if(!a||!b||a.dayKey!==b.dayKey)continue;const gap=b.timestampMs-a.timestampMs;if(gap<0||gap>90*60_000)continue;const ka=canonicalTrackKey(a),kb=canonicalTrackKey(b),key=ka+"→"+kb,old=map.get(key)??{first:a,second:b,gaps:[]};old.gaps.push(gap);map.set(key,old);}
+    for(let i=1;i<events.length;i++){const a=events[i-1],b=events[i];if(!a||!b||a.dayKey!==b.dayKey)continue;const gap=b.timestampMs-a.timestampMs;if(gap<0||gap>90*60_000)continue;const ka=canonicalTrackKey(a),kb=canonicalTrackKey(b),key=`${ka}→${kb}`,old=map.get(key)??{first:a,second:b,gaps:[]};old.gaps.push(gap);map.set(key,old);}
     return [...map.values()].map(v=>({first:v.first,second:v.second,count:v.gaps.length,medianGapMs:[...v.gaps].sort((a,b)=>a-b)[Math.floor(v.gaps.length/2)]??0,sameHourCount:0})).sort((a,b)=>b.count-a.count).slice(0,30);
   },[events]);
   const clusters=music.patternClusters;
