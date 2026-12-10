@@ -44,7 +44,7 @@ describe("recommendation model", () => {
     const result = buildForecast(history);
     expect(result?.backtest).not.toBeNull();
     expect(result?.backtest?.folds).toBeGreaterThan(0);
-    expect(result?.backtest?.testedDays).toBe(result?.backtest?.folds * 7);
+    expect(result?.backtest?.testedDays).toBe((result?.backtest?.folds ?? 0) * 7);
     expect(result?.backtest?.modelHitRate).toBeGreaterThanOrEqual(0);
     expect(result?.backtest?.modelHitRate).toBeLessThanOrEqual(1);
     expect(result?.backtest?.recentBaselineHitRate).toBeGreaterThanOrEqual(0);
