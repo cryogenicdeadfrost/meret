@@ -297,7 +297,6 @@ function ResearchPage({ events }: { events: readonly MusicEvent[] }) {
     {date:"23 Jul 2025",title:"Beyond the past: Leveraging Audio and Human Memory for Sequential Music Recommendation",venue:"arXiv:2507.17356",url:"https://arxiv.org/abs/2507.17356",focus:"Combining memory-inspired recommendation with audio content."},
     {date:"29 Aug 2024",title:"Transformers Meet ACT-R: Repeat-Aware and Sequential Listening Session Recommendation",venue:"arXiv:2408.16578",url:"https://arxiv.org/abs/2408.16578",focus:"Repeat-aware listening-session recommendation using cognitive memory."}
   ];
-  const fmt=(ms:number)=>gapLabel(ms);
   const activation=snapshot.activationTop.slice(0,5);
   const statValue=active.id==="memory"?`${activation.length} ranked`:active.id==="novelty"?`${recent.length} recent events`:active.id==="transition"?`${snapshot.transitions.length} edges`:active.id==="survival"?`${snapshot.returnGapsMs.length} return gaps`:active.id==="hawkes"?snapshot.burstiness===null?"Insufficient data":snapshot.burstiness.toFixed(3):active.id==="periodicity"?`${(snapshot.hourlyEntropyNormalized*100).toFixed(1)}% entropy`:active.id==="drift"?snapshot.artistDriftJs===null?"Needs 60d history":snapshot.artistDriftJs.toFixed(3):active.id==="graph"?`${snapshot.transitions.length} candidate edges`:"External data required";
   return <section className="page-panel research-page">
@@ -371,7 +370,7 @@ export function App() {
   const [analysis,setAnalysis]=useState<{summary:ImportSummary;name:string}|null>(null);
   const [dataset,setDataset]=useState<"music"|"youtube">("music");
   return <main className="shell">
-    <nav className="topbar"><a className="wordmark" href="/" aria-label="MERET home">MERET<span>✳</span></a><div className="nav-meta"><span className="version-tag">V2 / DEEP CUTS</span></div></nav>
+    <nav className="topbar"><a className="wordmark" href="/" aria-label="MERET home">MERET<span>✳</span></a><div className="nav-meta"><span className="version-tag">V3 / RESEARCH STUDIO</span></div></nav>
     <section className="hero"><div className="eyebrow"><span className="eyebrow-line"/> PERSONAL MUSIC INTELLIGENCE</div><h1>Your listening.<br/><em>Decoded in detail.</em></h1><p className="hero-copy">Artist catalogues, replay behaviour, temporal patterns and session-built mixes. Less vanity metrics. More actual forensic listening analysis.</p><ImportPanel onImported={(summary,name)=>setAnalysis({summary,name})}/></section>
     {analysis&&<><div className="dataset-tabs source-tabs"><button type="button" className={dataset==="music"?"active":""} onClick={()=>setDataset("music")}><Music2 size={14}/> YouTube Music <span>{short(analysis.summary.music.events)}</span></button><button type="button" className={dataset==="youtube"?"active":""} onClick={()=>setDataset("youtube")}><Video size={14}/> YouTube <span>{short(analysis.summary.youtube.events)}</span></button></div>{dataset==="music"?<MusicDashboard summary={analysis.summary} fileName={analysis.name}/>:<YoutubeDashboard summary={analysis.summary}/>}</>}
     <footer className="footer"><span>MERET / YOUR HISTORY, WITHOUT THE GUESSWORK</span><span><Clock3 size={13}/> EVENT-BASED · LOCAL TIMEZONE</span></footer>
