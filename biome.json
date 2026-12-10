@@ -14,7 +14,12 @@
         "noUnusedImports": "error"
       },
       "suspicious": {
-        "noExplicitAny": "error"
+        "noExplicitAny": "error",
+        "noArrayIndexKey": "off"
+      },
+      "style": {
+        "useSingleVarDeclarator": "off",
+        "useNumberNamespace": "off"
       }
     }
   },

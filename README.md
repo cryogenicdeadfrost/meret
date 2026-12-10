@@ -4,20 +4,20 @@
 
 A YouTube Music / YouTube Takeout analysis studio. Temporal mining, artist graphs, Bayesian affinity, questionable attachment to repeat listens, and Wrapped cards that actually cite their own math.
 
-MERET is named after the Egyptian figure associated with music, singing, dancing, and rejoicing. Ambitious brief for a pile of JSON exported by Google. We have shipped the first working slice.
+MERET is named after the Egyptian figure associated with music, singing, dancing, and rejoicing. Ambitious brief for a pile of JSON exported by Google. The current release is a working analysis studio with artist drilldowns, temporal mining and session-derived mixes.
 
-## Version 1.1.0
+## Version 2.0.0
 
-Version 1 is an actual importer, not a decorative file picker.
+The importer is the boring part. The interesting part is what happens after the JSON is parsed.
 
 - Import Google Takeout's \`watch-history.json\` in the browser.
 - Parse the top-level JSON array incrementally in a Web Worker. The full export is never read into one giant UI-thread string.
 - Choose YouTube Music, YouTube, or both.
-- Analyse YouTube Music and ordinary YouTube watch history in separate views. Shorts channels never enter the music artist ranking.\n- Rank artist signals only when the Takeout channel is explicitly marked `- Topic`; other uploader/channel names are not silently treated as performers.\n- Find returning hits, repeat-event rate, median return interval, the most recently heard track, and a chronological recent-track sequence.\n- Visualise the longest gaps between consecutive appearances of the same track ID, including the two timestamps that define each return.\n- Inspect separate daily activity timelines and ordinary YouTube uploader/video rankings.
+- Analyse YouTube Music and ordinary YouTube watch history in separate views. Shorts channels never enter the music artist ranking.\n- Rank artist signals only when the Takeout channel is explicitly marked `- Topic`; other uploader/channel names are not silently treated as performers.\n- Find returning hits, repeat-event rate, median return interval, the most recently heard track, and a chronological recent-track sequence.\n- Visualise the longest gaps between consecutive appearances of the same track ID, including the two timestamps that define each return.\n- Inspect separate daily activity timelines and ordinary YouTube uploader/video rankings.\n- Rank artists by distinct songs heard, then by the most-replayed single track in each artist's catalogue.\n- Open artist profiles to inspect track-level frequencies, first/last recorded appearance, and hourly activity.\n- Switch between all history, the last 90 days, and the last 7 days.\n- Explore ordered A → B transitions and repeated same-session co-occurrence pairs.\n- Generate session-pair playlist seeds with direct YouTube Music links.\n- Inspect a weekday-by-hour heatmap, hourly distribution, and raw normalized event ledger.\n- Cluster daily hourly distributions with deterministic K-means (K=3) to identify recurring time-of-day shapes.
 - Inspect import diagnostics for community posts, missing timestamps, missing titles, and unknown sources.
 - Keep repeated watch events. No deduplication by video ID.
 
-The dashboard is descriptive and event-based. It does not claim that a watch event means a complete play, active attention, or a known duration. No imaginary listening minutes. We have standards.
+The dashboard is descriptive and event-based. It does not claim that a watch event means a complete play, active attention, or a known duration. No imaginary listening minutes. We have standards.\n\nSequence transitions use adjacent timestamped music events on the same local date with a maximum 90-minute gap. Session playlist pairs are temporal co-occurrences, not proof of an album or shared theme. K-means uses only 24 hourly event proportions per day. It does not infer genre, mood, or audio similarity. SVM is intentionally absent because this export contains no labelled prediction target. Correlation is descriptive and is never presented as causation.
 
 ## Development
 
@@ -42,7 +42,7 @@ Google Takeout's \`watch-history.json\` is a top-level JSON array. Records can c
 - URL-only titles are not treated as track names.
 - The same video ID at different timestamps is a repeated event, not a duplicate.
 - A channel name is not automatically an artist. \`- Topic\` is evidence, not proof.
-- Dates in the activity chart are grouped in UTC.
+- Temporal charts use the browser/device local timezone. The source timestamp is preserved as an ISO timestamp.
 - Shannon entropy is measured in nats. Simpson concentration is \`sum(p_i^2)\`, not its complementary diversity index.
 
 ## Engineering rules
@@ -64,7 +64,7 @@ The import and first-pass analysis run in your browser. The file is passed to a 
 
 ## Roadmap
 
-The current release covers ingestion, source separation, repeat-return analysis, and event-level temporal summaries. Entity resolution, richer sequence mining, sparse artist graphs, survival analysis, Bayesian affinity, and the Wrapped card studio remain subsequent milestones. Advanced ML is welcome. Cargo-cult ML is not.
+The current release covers ingestion, source separation, artist-level catalogues, repeat-return analysis, session transitions, co-occurrence playlists, hourly heatmaps, K-means temporal clustering, and raw event inspection. Better performer resolution, sparse artist graphs, survival analysis, Bayesian affinity, audio metadata enrichment, and the Wrapped card studio remain future milestones. Advanced ML is welcome. Cargo-cult ML is not.
 
 ## License
 

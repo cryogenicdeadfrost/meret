@@ -62,4 +62,35 @@ describe("Takeout analysis", () => {
     await expect(analyseTakeout(asFile('{"not":"an array"}'), "all")).rejects.toThrow();
     await expect(analyseTakeout(asFile('[{"header":"YouTube"}'), "all")).rejects.toThrow("incomplete");
   });
+  it("builds artist catalogues, cleans video labels, and records ordered session pairs", async () => {
+    const result = await analyseTakeout(asFile(JSON.stringify([
+      { header: "YouTube Music", title: "Watched Alpha (Official Music Video)", titleUrl: "https://music.youtube.com/watch?v=alpha", subtitles: [{ name: "Artist A - Topic" }], time: "2025-01-01T10:00:00Z" },
+      { header: "YouTube Music", title: "Watched Alpha (Official Music Video)", titleUrl: "https://music.youtube.com/watch?v=alpha", subtitles: [{ name: "Artist A - Topic" }], time: "2025-01-01T10:25:00Z" },
+      { header: "YouTube Music", title: "Watched Beta - Official Music Video", titleUrl: "https://music.youtube.com/watch?v=beta", subtitles: [{ name: "Artist B - Topic" }], time: "2025-01-01T10:40:00Z" },
+      { header: "YouTube Music", title: "Watched Gamma", titleUrl: "https://music.youtube.com/watch?v=gamma", subtitles: [{ name: "Artist A - Topic" }], time: "2025-01-02T18:00:00Z" },
+      { header: "YouTube Music", title: "Watched Delta", titleUrl: "https://music.youtube.com/watch?v=delta", subtitles: [{ name: "Artist A - Topic" }], time: "2025-01-03T18:00:00Z" }
+    ])), "youtube-music");
+    const artistA = result.music.artists.find((artist) => artist.name === "Artist A");
+    expect(artistA?.uniqueTracks).toBe(3);
+    expect(artistA?.events).toBe(4);
+    expect(artistA?.mostPlayed?.title).toBe("Alpha");
+    expect(artistA?.mostPlayed?.count).toBe(2);
+    expect(result.music.transitions[0]?.first.track).toBe("Alpha");
+    expect(result.music.transitions[0]?.second.track).toBe("Alpha");
+    expect(result.music.playlists.length).toBeGreaterThan(0);
+    expect(result.music.timeline[0]?.track).toBe("Alpha");
+    expect(result.music.timeline[0]?.url).toBe("https://music.youtube.com/watch?v=alpha");
+    expect(result.music.patternClusters.length).toBeGreaterThan(0);
+  });
+
+  it("keeps ordinary YouTube music-themed titles out of the music catalogue", async () => {
+    const result = await analyseTakeout(asFile(JSON.stringify([
+      { header: "YouTube", title: "Watched Official Music Video - Song", titleUrl: "https://www.youtube.com/watch?v=ordinary", subtitles: [{ name: "Label Channel" }], time: "2025-01-01T10:00:00Z" },
+      { header: "YouTube Music", title: "Watched Real Track", titleUrl: "https://music.youtube.com/watch?v=music", subtitles: [{ name: "Real Artist - Topic" }], time: "2025-01-01T10:00:00Z" }
+    ])), "all");
+    expect(result.music.events).toBe(1);
+    expect(result.music.artists.map((artist) => artist.name)).toEqual(["Real Artist"]);
+    expect(result.youtube.events).toBe(1);
+  });
+
 });
