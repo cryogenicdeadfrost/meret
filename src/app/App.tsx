@@ -61,6 +61,11 @@ function MiniBars({ values }: { values: readonly number[] }) {
   return <div className="mini-bars">{values.map((value, i) => <span key={i} title={`${String(i).padStart(2,"0")}:00 · ${value} events`} style={{ height: `${Math.max(3, value/max*100)}%` }} />)}</div>;
 }
 
+function TrackLink({ item, label }: { item: RecentTrack | ArtistTrack; label: string }) {
+  const href = trackHref(item);
+  return href ? <a href={href} target="_blank" rel="noreferrer" aria-label={label}><ExternalLink size={13}/></a> : null;
+}
+
 function rankTrack(track: ArtistTrack) {
   const href = trackHref(track);
   return <div className="rank-row track-rank" key={track.key}><span>{href ? <a href={href} target="_blank" rel="noreferrer">{track.title}<ExternalLink size={10}/></a> : track.title}</span><strong>{number(track.count)}×</strong></div>;
@@ -196,7 +201,7 @@ function PlaylistsPage({ events }: { events: readonly MusicEvent[] }) {
   const pairs=useMemo(()=>derivePairs(events).playlists,[events]);
   return <section className="page-panel"><SectionTitle index="SESSION MIXTAPE" eyebrow="DATA-DERIVED PLAYLISTS" title="Tracks that repeatedly share a session" detail="Pairs are built from distinct tracks observed within the same session, where consecutive events are no more than 90 minutes apart. Each pair is a compact, evidence-backed playlist seed."/>
     <div className="playlist-note"><Sparkles size={16}/><span>Not an album detector. The export has no album IDs, genre tags or audio embeddings. These groupings mean temporal co-occurrence, not confirmed album/theme similarity.</span></div>
-    <div className="playlist-grid">{pairs.map((pair,i)=><article className="playlist-card" key={i}><div className="playlist-number">SESSION PAIR / {String(i+1).padStart(2,"0")}</div><div className="playlist-track"><span className="playlist-index">01</span><div><strong>{pair.first.track}</strong><small>{pair.first.artist??"Artist unavailable"}</small></div>{trackHref(pair.first)&&<a href={trackHref(pair.first)!} target="_blank" rel="noreferrer" aria-label="Open first track"><ExternalLink size={13}/></a>}</div><div className="playlist-track"><span className="playlist-index">02</span><div><strong>{pair.second.track}</strong><small>{pair.second.artist??"Artist unavailable"}</small></div>{trackHref(pair.second)&&<a href={trackHref(pair.second)!} target="_blank" rel="noreferrer" aria-label="Open second track"><ExternalLink size={13}/></a>}</div><div className="playlist-footer"><strong>{pair.count} shared sessions</strong><span>median separation {gapLabel(pair.medianGapMs)}</span></div></article>)}</div>
+    <div className="playlist-grid">{pairs.map((pair,i)=><article className="playlist-card" key={i}><div className="playlist-number">SESSION PAIR / {String(i+1).padStart(2,"0")}</div><div className="playlist-track"><span className="playlist-index">01</span><div><strong>{pair.first.track}</strong><small>{pair.first.artist??"Artist unavailable"}</small></div><TrackLink item={pair.first} label="Open first track"/></div><div className="playlist-track"><span className="playlist-index">02</span><div><strong>{pair.second.track}</strong><small>{pair.second.artist??"Artist unavailable"}</small></div><TrackLink item={pair.second} label="Open second track"/></div><div className="playlist-footer"><strong>{pair.count} shared sessions</strong><span>median separation {gapLabel(pair.medianGapMs)}</span></div></article>)}</div>
     {!pairs.length&&<p className="empty-state">No repeated session pair found in this time range.</p>}
   </section>;
 }
@@ -205,7 +210,7 @@ function DataPage({ events }: { events: readonly MusicEvent[] }) {
   const [limit,setLimit]=useState(50);
   return <section className="page-panel"><SectionTitle index="EVENT LEDGER" eyebrow="TRANSPARENT DATA" title="The records behind the charts" detail="Normalized music events, sorted newest first. Each row links to the original YouTube Music item when a video ID exists."/>
     <div className="data-summary"><strong>{number(events.length)}</strong><span>timestamped events in selected range</span></div>
-    <div className="table-scroll"><table className="event-table"><thead><tr><th>TIME</th><th>TRACK</th><th>ARTIST SIGNAL</th><th>ID</th><th>OPEN</th></tr></thead><tbody>{[...events].reverse().slice(0,limit).map((e,i)=><tr key={`${e.timestamp}-${i}`}><td>{dateLabel(e.timestamp)}</td><td>{e.track}</td><td>{e.artist??"Unresolved"}</td><td><code>{e.videoId??"—"}</code></td><td>{trackHref(e)?<a href={trackHref(e)!} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a>:"—"}</td></tr>)}</tbody></table></div>
+    <div className="table-scroll"><table className="event-table"><thead><tr><th>TIME</th><th>TRACK</th><th>ARTIST SIGNAL</th><th>ID</th><th>OPEN</th></tr></thead><tbody>{[...events].reverse().slice(0,limit).map((e,i)=><tr key={`${e.timestamp}-${i}`}><td>{dateLabel(e.timestamp)}</td><td>{e.track}</td><td>{e.artist??"Unresolved"}</td><td><code>{e.videoId??"—"}</code></td><td><TrackLink item={e} label="Open music track"/></td></tr>)}</tbody></table></div>
     {events.length>limit&&<button className="load-more" onClick={()=>setLimit(n=>n+100)}>LOAD 100 MORE · {number(events.length-limit)} REMAINING</button>}
   </section>;
 }
