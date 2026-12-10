@@ -144,12 +144,12 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
   const firstMs=events[0]?.timestampMs??Number.POSITIVE_INFINITY,lastMs=events[events.length-1]?.timestampMs??Number.NEGATIVE_INFINITY;
   const activeSessions=music.sessions.filter(session=>session.endMs>=firstMs&&session.startMs<=lastMs);
   const longestSession=activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs)[0]??null;
-  const hours=Array.from({length:24},()=>0),heat=Array.from({length:7},()=>Array.from({length:24},()=>0)),artistStats=new Map<string,{tracks:Set<string>;events:number;best:{title:string;count:number}}>(),trackCounts=new Map<string,number>();
-  for(const e of events){hours[e.hour]=(hours[e.hour]??0)+1;const cell=heat[e.weekday]?.[e.hour];if(cell!==undefined)heat[e.weekday]![e.hour]=cell+1;const key=canonicalTrackKey(e);trackCounts.set(key,(trackCounts.get(key)??0)+1);if(e.artist){const item=artistStats.get(e.artist)??{tracks:new Set<string>(),events:0,best:{title:e.track,count:0}};item.events++;item.tracks.add(key);const n=(item.best.title===e.track?item.best.count:0)+1;if(n>item.best.count)item.best={title:e.track,count:n};artistStats.set(e.artist,item);}}
+  const hours=Array.from({length:24},()=>0),heat=Array.from({length:7},()=>Array.from({length:24},()=>0)),artistStats=new Map<string,{tracks:Set<string>;events:number;trackCounts:Map<string,{title:string;count:number}>}>(),trackCounts=new Map<string,number>();
+  for(const e of events){hours[e.hour]=(hours[e.hour]??0)+1;const cell=heat[e.weekday]?.[e.hour];if(cell!==undefined)heat[e.weekday]![e.hour]=cell+1;const key=canonicalTrackKey(e);trackCounts.set(key,(trackCounts.get(key)??0)+1);if(e.artist){const item=artistStats.get(e.artist)??{tracks:new Set<string>(),events:0,trackCounts:new Map<string,{title:string;count:number}>()};item.events++;item.tracks.add(key);const oldTrack=item.trackCounts.get(key);item.trackCounts.set(key,{title:oldTrack?.title??e.track,count:(oldTrack?.count??0)+1});artistStats.set(e.artist,item);}}
   
   const repeatEventCount=[...trackCounts.values()].reduce((sum,count)=>sum+(count>1?count:0),0);
   const artistsRank=[...artistStats.entries()].sort((a,b)=>b[1].tracks.size-a[1].tracks.size||b[1].events-a[1].events).slice(0,8);
-  const singleRank=[...artistStats.entries()].sort((a,b)=>b[1].best.count-a[1].best.count).slice(0,8);
+  const singleRank=[...artistStats.entries()].map(([name,value])=>{const best=[...value.trackCounts.values()].sort((a,b)=>b.count-a.count)[0]??{title:"—",count:0};return [name,{...value,best}] as const;}).sort((a,b)=>b[1].best.count-a[1].best.count).slice(0,8);
   const medianSpan=[...activeSessions].map(s=>s.observedSpanMs).sort((a,b)=>a-b),mid=Math.floor(medianSpan.length/2),medianActive=medianSpan.length?(medianSpan.length%2?medianSpan[mid]??0:((medianSpan[mid-1]??0)+(medianSpan[mid]??0))/2):null;
   return <>
     <div className="metrics-grid">
