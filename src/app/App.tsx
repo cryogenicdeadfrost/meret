@@ -89,12 +89,6 @@ function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; event
 
 
 function pearson(x:number[],y:number[]) {
-  if(x.length<2)return null;const mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length;let n=0,xx=0,yy=0;
-  for(let i=0;i<x.length;i++){const dx=(x[i]??0)-mx,dy=(y[i]??0)-my;n+=dx*dy;xx+=dx*dx;yy+=dy*dy;}
-  return xx&&yy?n/Math.sqrt(xx*yy):null;
-}
-
-function pearson(x:number[],y:number[]) {
   if(x.length<2||x.length!==y.length)return null;
   const mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length;let n=0,xx=0,yy=0;
   for(let i=0;i<x.length;i++){const dx=(x[i]??0)-mx,dy=(y[i]??0)-my;n+=dx*dy;xx+=dx*dx;yy+=dy*dy;}
