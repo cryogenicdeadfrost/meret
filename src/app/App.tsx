@@ -6,7 +6,7 @@ import type { ArtistProfile, ArtistTrack, ImportSummary, MusicEvent, MusicAnalys
 type Range = "all" | "90d" | "7d";
 type Page = "overview" | "artists" | "patterns" | "playlists" | "data";
 
-const number = (value: number) => new Intl.NumberFormat().format(value);
+const formatNumber = (value: number) => new Intl.NumberFormat().format(value);
 const short = (value: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
 const dateLabel = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const gapLabel = (ms: number) => {
