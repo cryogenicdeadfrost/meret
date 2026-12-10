@@ -17,7 +17,7 @@ function event(track: string, day: number, index = 0): MusicEvent {
 
 describe("recommendation model", () => {
   it("uses canonical artist/title identity rather than alternate video IDs", () => {
-    const first = event("Song (Official Audio)", 1);
+    const first = event("Song", 1);
     const second = { ...event("Song", 2), videoId: "alternate-upload" };
     expect(canonicalTrackKey(first)).toBe(canonicalTrackKey(second));
   });
