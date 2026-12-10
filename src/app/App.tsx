@@ -68,7 +68,7 @@ function TrackLink({ item, label }: { item: RecentTrack | ArtistTrack; label: st
 
 function rankTrack(track: ArtistTrack) {
   const href = trackHref(track);
-  return <div className="rank-row track-rank" key={track.key}><span>{href ? <a href={href} target="_blank" rel="noreferrer">{track.title}<ExternalLink size={10}/></a> : track.title}</span><strong>{formatNumber(track.count)}×</strong></div>;
+  return <div className="rank-row track-rank" key={track.key}><span>{href ? <a href={href} target="_blank" rel="noreferrer">{track.title}<ExternalLink size={10}/></a> : track.title}</span><strong>{formatNumber(track.count)}×</strong><small>{track.firstHeard ? `first ${dateLabel(track.firstHeard)} · last ${dateLabel(track.lastHeard)}` : "No timestamp metadata"}</small></div>;
 }
 
 function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; events: readonly MusicEvent[]; onBack: () => void }) {
