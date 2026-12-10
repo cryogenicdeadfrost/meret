@@ -135,7 +135,6 @@ export function buildForecast(events: readonly MusicEvent[]): ForecastResult | n
   const anchorMs = latestMs;
   const history = sorted.filter(event => event.timestampMs < anchorMs - EMBARGO);
   const scored = scoreTracks(history, anchorMs);
-  const pulseEvents = sorted.filter(event => event.timestampMs >= anchorMs - DAY);
   const dailyPulse = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(anchorMs - (6 - index) * DAY).toLocaleDateString("en-CA");
     return { date, count: sorted.filter(event => event.dayKey === date).length };
