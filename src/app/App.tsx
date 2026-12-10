@@ -124,6 +124,21 @@ function ScatterPlot({ events }: { events: readonly MusicEvent[] }) {
     <div className="chart-footer"><span>{selected?selected.date:"Select a dot to inspect a day"}</span><span>{selected?selected.x+" events · "+selected.y+" artists":"Association is not causation"}</span><span>{selected?selected.tracks+" distinct track titles":"One dot = one day"}</span></div></div>;
 }
 
+function TrackNetwork({ pairs }: { pairs: readonly TrackPair[] }) {
+  const [hover,setHover]=useState<number|null>(null),[focus,setFocus]=useState<string|null>(null);
+  const edges=useMemo(()=>pairs.filter(p=>p.count>0).slice(0,18),[pairs]);
+  const nodes=useMemo(()=>{const map=new Map<string,{track:RecentTrack;weight:number}>();for(const e of edges){for(const t of [e.first,e.second]){const k=t.videoId??(t.artist??"")+":"+t.track,old=map.get(k);map.set(k,{track:t,weight:(old?.weight??0)+e.count});}}return [...map.entries()].sort((a,b)=>b[1].weight-a[1].weight).slice(0,18).map(([id,v])=>({id,...v}));},[edges]);
+  const positions=new Map(nodes.map((n,i)=>[n.id,{x:500+355*Math.cos(-Math.PI/2+i*2*Math.PI/nodes.length),y:260+205*Math.sin(-Math.PI/2+i*2*Math.PI/nodes.length)}]));
+  const key=(t:RecentTrack)=>t.videoId??(t.artist??"")+":"+t.track,max=Math.max(1,...edges.map(e=>e.count)),selected=focus?nodes.find(n=>n.id===focus):null;
+  return <div className="network-shell"><div className="network-legend"><span><i className="network-dot"/> Track node</span><span><i className="network-line"/> Recorded A → B transition</span><span>Thicker edge = more repeats</span></div>
+    <div className="network-scroll"><svg className="track-network" viewBox="0 0 1000 540" role="img" aria-label="Directed network of tracks that followed one another"><title>Track transition network</title><defs><marker id="network-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#e8bd67" strokeWidth="1"/></marker></defs>
+      {edges.map((edge,i)=>{const a=positions.get(key(edge.first)),b=positions.get(key(edge.second));if(!a||!b)return null;const dy=b.y-a.y,curve=32+(i%4)*12,d="M "+a.x+" "+a.y+" Q "+((a.x+b.x)/2-dy*.10)+" "+((a.y+b.y)/2+curve)+" "+b.x+" "+b.y;return <path key={i} d={d} className={hover===i?"network-edge active":"network-edge"} strokeWidth={1+5*edge.count/max} opacity={hover===i?1:.18+.62*edge.count/max} markerEnd="url(#network-arrow)" onPointerEnter={()=>setHover(i)} onPointerLeave={()=>setHover(null)} onClick={()=>setHover(i)}><title>{edge.first.track} → {edge.second.track}: {edge.count} transitions, median gap {gapLabel(edge.medianGapMs)}</title></path>;})}
+      {nodes.map(n=>{const p=positions.get(n.id);if(!p)return null;const r=8+Math.min(11,n.weight/max*11);return <g key={n.id} className={focus===n.id?"network-node selected":"network-node"} transform={"translate("+p.x+" "+p.y+")"} onPointerEnter={()=>setFocus(n.id)} onPointerLeave={()=>setFocus(null)} onClick={()=>setFocus(focus===n.id?null:n.id)}><circle r={r}/><text y={r+15} textAnchor="middle">{n.track.track.length>22?n.track.track.slice(0,20)+"…":n.track.track}</text><title>{n.track.track} · {n.track.artist??"Artist unresolved"} · connection weight {n.weight}</title></g>;})}
+    </svg></div>
+    <div className="network-inspector" aria-live="polite">{hover!==null&&edges[hover]?<><strong>{edges[hover].first.track} <span>→</span> {edges[hover].second.track}</strong><small>{edges[hover].count} adjacent-event transitions · median interval {gapLabel(edges[hover].medianGapMs)}</small></>:selected?<><strong>{selected.track.track}</strong><small>{selected.track.artist??"Artist unresolved"} · connection weight {selected.weight}. Select an edge to inspect a transition.</small></>:<><strong>Follow the arrows</strong><small>Hover an edge to inspect how often one track was followed by another. Node size reflects total connected transition counts.</small></>}</div>
+  </div>;
+}
+
 function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
   const pairs=useMemo(()=>derivePairs(events),[events]);
   const activeSessions=music.sessions.filter(session=>events.some(event=>event.timestampMs>=session.startMs&&event.timestampMs<=session.endMs));
