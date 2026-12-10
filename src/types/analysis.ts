@@ -69,6 +69,27 @@ export interface PatternCluster {
   readonly hourlyProfile: readonly number[];
 }
 
+export interface ListeningSession {
+  readonly id: string;
+  readonly dayKey: string;
+  readonly start: string;
+  readonly end: string;
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly observedSpanMs: number;
+  readonly eventCount: number;
+  readonly uniqueTracks: number;
+  readonly tracks: readonly RecentTrack[];
+  readonly startHour: number;
+  readonly endHour: number;
+}
+
+export interface DaypartCount {
+  readonly label: string;
+  readonly events: number;
+  readonly sessions: number;
+}
+
 export interface MusicAnalysis {
   readonly events: number;
   readonly uniqueTracks: number;
@@ -92,6 +113,11 @@ export interface MusicAnalysis {
   readonly playlists: readonly TrackPair[];
   readonly patternClusters: readonly PatternCluster[];
   readonly dailyUniqueCorrelation: number | null;
+  readonly sessions: readonly ListeningSession[];
+  readonly longestSession: ListeningSession | null;
+  readonly medianSessionSpanMs: number | null;
+  readonly daypartActivity: readonly DaypartCount[];
+  readonly repeatIntervalsMs: readonly number[];
   readonly dateRange: { readonly first: string | null; readonly last: string | null };
 }
 
