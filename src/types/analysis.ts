@@ -11,6 +11,7 @@ export interface DailyCount {
 export interface TrackReturn {
   readonly track: string;
   readonly artist: string | null;
+  readonly videoId: string | null;
   readonly gapMs: number;
   readonly from: string;
   readonly to: string;
@@ -22,6 +23,50 @@ export interface RecentTrack {
   readonly artist: string | null;
   readonly timestamp: string;
   readonly videoId: string | null;
+  readonly url: string | null;
+}
+
+export interface MusicEvent extends RecentTrack {
+  readonly timestampMs: number;
+  readonly hour: number;
+  readonly weekday: number;
+  readonly dayKey: string;
+}
+
+export interface ArtistTrack {
+  readonly key: string;
+  readonly title: string;
+  readonly videoId: string | null;
+  readonly url: string | null;
+  readonly count: number;
+  readonly firstHeard: string;
+  readonly lastHeard: string;
+}
+
+export interface ArtistProfile {
+  readonly name: string;
+  readonly events: number;
+  readonly uniqueTracks: number;
+  readonly mostPlayed: ArtistTrack | null;
+  readonly tracks: readonly ArtistTrack[];
+  readonly hourlyActivity: readonly number[];
+}
+
+export interface TrackPair {
+  readonly first: RecentTrack;
+  readonly second: RecentTrack;
+  readonly count: number;
+  readonly medianGapMs: number;
+  readonly sameHourCount: number;
+}
+
+export interface PatternCluster {
+  readonly id: number;
+  readonly label: string;
+  readonly days: number;
+  readonly events: number;
+  readonly peakHour: number;
+  readonly hourlyProfile: readonly number[];
 }
 
 export interface MusicAnalysis {
@@ -39,6 +84,15 @@ export interface MusicAnalysis {
   readonly returningHits: readonly RankedItem[];
   readonly dailyActivity: readonly DailyCount[];
   readonly nonTopicChannelEvents: number;
+  readonly timeline: readonly MusicEvent[];
+  readonly artists: readonly ArtistProfile[];
+  readonly hourlyActivity: readonly number[];
+  readonly weekdayHourActivity: readonly (readonly number[])[];
+  readonly transitions: readonly TrackPair[];
+  readonly playlists: readonly TrackPair[];
+  readonly patternClusters: readonly PatternCluster[];
+  readonly dailyUniqueCorrelation: number | null;
+  readonly dateRange: { readonly first: string | null; readonly last: string | null };
 }
 
 export interface YoutubeAnalysis {
