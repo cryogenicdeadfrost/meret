@@ -22,7 +22,7 @@ describe("research experiment snapshot",()=>{
     const result=buildResearchSnapshot([event("A",0),event("B",1),event("A",2),event("A",3)]);
     expect(result.activationTop[0]?.title).toBe("A");
     expect(result.returnGapsMs).toEqual([2*86_400_000,86_400_000]);
-    expect(result.recentTenUniqueTracks).toBe(3);
+    expect(result.recentTenUniqueTracks).toBe(2);
   });
   it("counts directed transitions only within the same day and 90-minute window",()=>{
     const result=buildResearchSnapshot([event("A",0),event("B",0,10),event("A",1),event("B",1,120)]);
