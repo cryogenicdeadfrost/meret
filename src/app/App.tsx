@@ -142,6 +142,8 @@ function ScatterPlot({ events }: { events: readonly MusicEvent[] }) {
 
 function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
   const pairs=useMemo(()=>derivePairs(events),[events]);
+  const activeSessions=music.sessions.filter(session=>events.some(event=>event.timestampMs>=session.startMs&&event.timestampMs<=session.endMs));
+  const longestSession=activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs)[0]??null;
   const hours=Array.from({length:24},(_,h)=>events.filter(e=>e.hour===h).length);
   const trackCounts=new Map<string,number>(); for(const e of events){const key=e.videoId??e.track;trackCounts.set(key,(trackCounts.get(key)??0)+1);}
   const repeatEventCount=[...trackCounts.values()].reduce((sum,count)=>sum+(count>1?count:0),0);
@@ -182,9 +184,9 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
 
     <div className='analysis-grid'>
       <article className='analysis-card'><SectionTitle index='08' eyebrow='SESSION DETECTION' title='Longest observed music stretch' detail='A session ends after 45 minutes without a recorded event. Span is first-to-last event, not verified playback time.'/>
-        <div className='session-highlight'><strong>{music.longestSession?gapLabel(music.longestSession.observedSpanMs):'—'}</strong><span>Longest observed session span</span><small>{music.longestSession?formatNumber(music.longestSession.eventCount)+' events · '+music.longestSession.dayKey:'No sessions'}</small></div>
-        <div className='rank-row'><span>Detected sessions</span><strong>{formatNumber(music.sessions.length)}</strong></div><div className='rank-row'><span>Median observed span</span><strong>{music.medianSessionSpanMs===null?'—':gapLabel(music.medianSessionSpanMs)}</strong></div>
-        {music.sessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs).slice(0,5).map((s,i)=><div className='session-row' key={s.id}><span>#{i+1} · {s.dayKey} · {s.eventCount} events</span><strong>{gapLabel(s.observedSpanMs)}</strong></div>)}
+        <div className='session-highlight'><strong>{longestSession?gapLabel(longestSession.observedSpanMs):'—'}</strong><span>Longest observed session span</span><small>{longestSession?formatNumber(longestSession.eventCount)+' events · '+longestSession.dayKey:'No sessions'}</small></div>
+        <div className='rank-row'><span>Detected sessions</span><strong>{formatNumber(activeSessions.length)}</strong></div><div className='rank-row'><span>Median observed span</span><strong>{music.medianSessionSpanMs===null?'—':gapLabel(music.medianSessionSpanMs)}</strong></div>
+        {activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs).slice(0,5).map((s,i)=><div className='session-row' key={s.id}><span>#{i+1} · {s.dayKey} · {s.eventCount} events</span><strong>{gapLabel(s.observedSpanMs)}</strong></div>)}
       </article><article className='analysis-card'><SectionTitle index='09' eyebrow='DAYPART SIGNATURE' title='When sessions begin' detail='Sessions are grouped by their local start hour.'/>
         {music.daypartActivity.map(p=><div className='rank-row' key={p.label}><span>{p.label}<small className='subrank'>{p.events} events</small></span><strong>{p.sessions} sessions</strong></div>)}
       </article></div>
