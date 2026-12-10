@@ -283,7 +283,7 @@ function ResearchPage({ events }: { events: readonly MusicEvent[] }) {
   const snapshot=useMemo(()=>buildResearchSnapshot(events),[events]);
   const [selected,setSelected]=useState("memory");
   const [paperMode,setPaperMode]=useState(false);
-  const active=experiments.find(item=>item.id===selected)??experiments[0]!;
+  const active=experiments.find(item=>item.id===selected)??experiments[0];\n  if(!active)return <section className="page-panel"><p className="empty-state">No research experiments configured.</p></section>;
   const recent=snapshot.recentTen;
   const papers=[
     {date:"25 Nov 2026",title:"Multi-Modal Causal Disentanglement for Multi-Domain Sequential Audio Recommendation",venue:"arXiv:2611.33628",url:"https://arxiv.org/abs/2611.33628",focus:"Separating behavioural domains and confounding signals."},
