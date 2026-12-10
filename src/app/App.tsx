@@ -28,25 +28,20 @@ function SectionTitle({ index, eyebrow, title, detail }: { index: string; eyebro
   return <div className="section-title"><div className="card-kicker">{index} / {eyebrow}</div><h3>{title}</h3>{detail && <p>{detail}</p>}</div>;
 }
 
-function BarChart({ values, labels, color = "gold", height = 220 }: { values: readonly number[]; labels: readonly string[]; color?: "gold" | "blue"; height?: number }) {
-  const width = 760, left = 44, right = 18, top = 16, bottom = 36;
-  const max = Math.max(1, ...values);
-  const plotH = height - top - bottom, plotW = width - left - right;
-  const step = plotW / Math.max(1, values.length);
-  const ticks = [0, .25, .5, .75, 1];
-  return <div className="chart-frame">
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Bar chart with labelled axes and grid lines">
-      {ticks.map((tick) => <g key={tick}><line x1={left} x2={width-right} y1={top+plotH*(1-tick)} y2={top+plotH*(1-tick)} className="chart-grid"/><text x={left-9} y={top+plotH*(1-tick)+4} textAnchor="end" className="chart-axis">{Math.round(max*tick)}</text></g>)}
-      {values.map((value, i) => {
-        const barW = Math.max(2, step * .72), x = left + i*step + (step-barW)/2, barH = (value/max)*plotH;
-        return <g key={labels[i] ?? i}><rect x={x} y={top+plotH-barH} width={barW} height={barH} rx="2" className={color === "gold" ? "chart-bar-gold" : "chart-bar-blue"}><title>{labels[i]}: {value} events</title></rect>{(values.length <= 12 || i % 3 === 0) && <text x={x+barW/2} y={height-12} textAnchor="middle" className="chart-axis">{labels[i]}</text>}</g>;
-      })}
-      <text x="12" y="12" className="chart-axis">EVENTS</text>
-    </svg>
-    <div className="chart-legend"><span><i className={color === "gold" ? "legend-gold" : "legend-blue"}/> Recorded events</span><span>Scale: 0–{formatNumber(max)}</span></div>
-  </div>;
+function BarChart({ values, labels, color = "gold", height = 260 }: { values: readonly number[]; labels: readonly string[]; color?: "gold" | "blue"; height?: number }) {
+  const [mode,setMode]=useState<"line"|"bars">("line");
+  const [hover,setHover]=useState<number|null>(null);
+  const width=900,left=58,right=22,top=22,bottom=42,plotW=width-left-right,plotH=height-top-bottom;
+  const max=Math.max(1,...values),step=plotW/Math.max(1,values.length),x=(i:number)=>left+step*(i+.5),y=(v:number)=>top+plotH-(v/max)*plotH;
+  const points=values.map((v,i)=>x(i)+","+y(v)).join(" ");
+  return <div className="market-chart"><div className="chart-toolbar"><div className="chart-tool-group"><span>STYLE</span><button className={mode==="line"?"selected":""} onClick={()=>setMode("line")}>Line</button><button className={mode==="bars"?"selected":""} onClick={()=>setMode("bars")}>Bars</button></div><span className="chart-live-value">{hover===null?"MOVE CROSSHAIR":labels[hover]+" · "+formatNumber(values[hover]??0)+" events"}</span></div>
+    <div className="chart-frame"><svg viewBox={"0 0 "+width+" "+height} role="img" aria-label="Interactive time series chart" onPointerLeave={()=>setHover(null)}>
+      {[0,.25,.5,.75,1].map(t=><g key={t}><line x1={left} x2={width-right} y1={top+plotH*(1-t)} y2={top+plotH*(1-t)} className="chart-grid"/><text x={left-12} y={top+plotH*(1-t)+4} textAnchor="end" className="chart-axis">{formatNumber(Math.round(max*t))}</text></g>)}
+      {mode==="bars"?values.map((v,i)=><rect key={i} x={left+i*step+step*.22} y={y(v)} width={Math.max(2,step*.56)} height={Math.max(0,top+plotH-y(v))} className={color==="gold"?"chart-bar-gold":"chart-bar-blue"} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>):<><polyline points={points} fill="none" stroke={color==="gold"?"#e8bd67":"#53b6e8"} strokeWidth="2.5" strokeLinejoin="round"/>{values.map((v,i)=><circle key={i} cx={x(i)} cy={y(v)} r={hover===i?6:3} fill="#0b111c" stroke={color==="gold"?"#f3c66e":"#67c9f5"} strokeWidth="2" onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>)}</>}
+      {hover!==null&&<g pointerEvents="none"><line x1={x(hover)} x2={x(hover)} y1={top} y2={top+plotH} stroke="#dce6f4" strokeDasharray="4 4"/><rect x={Math.min(width-right-92,Math.max(left,x(hover)-44))} y={Math.max(2,y(values[hover]??0)-31)} width="88" height="23" rx="3" fill="#e8bd67"/><text x={x(hover)} y={Math.max(17,y(values[hover]??0)-16)} textAnchor="middle" fill="#15120b" fontSize="11" fontWeight="700">{formatNumber(values[hover]??0)}</text></g>}
+      {labels.map((label,i)=>(values.length<=12||i%Math.ceil(values.length/12)===0)&&<text key={i} x={x(i)} y={height-13} textAnchor="middle" className="chart-axis">{label}</text>)}
+    </svg></div><div className="chart-footer"><span>{labels[0]??"—"}</span><span>Recorded events · local device time</span><span>{labels[labels.length-1]??"—"}</span></div></div>;
 }
-
 function Heatmap({ values }: { values: readonly (readonly number[])[] }) {
   const max = Math.max(1, ...values.flat());
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
