@@ -1,10 +1,10 @@
-import { Activity, ArrowLeft, ArrowUpRight, Clock3, Disc3, ExternalLink, Flame, Layers3, Music2, Radio, Sparkles, Users, Video } from "lucide-react";
+import { Activity, ArrowLeft, ArrowUpRight, Clock3, Disc3, ExternalLink, Flame, Layers3, Music2, Radio, Sparkles, Users, Video, Network, TrendingUp, Crown, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImportPanel } from "../components/ImportPanel";
 import type { ArtistProfile, ArtistTrack, ImportSummary, MusicEvent, MusicAnalysis, RecentTrack, TrackPair } from "../types/analysis";
 
 type Range = "all" | "90d" | "30d" | "7d";
-type Page = "overview" | "artists" | "patterns" | "playlists" | "data";
+type Page = "overview" | "artists" | "patterns" | "playlists" | "forecast" | "data";
 
 const formatNumber = (value: number) => new Intl.NumberFormat().format(value);
 const short = (value: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
@@ -43,12 +43,14 @@ function BarChart({ values, labels, color = "gold", height = 260 }: { values: re
     </svg></div><div className="chart-footer"><span>{labels[0]??"—"}</span><span>Recorded events · local device time</span><span>{labels[labels.length-1]??"—"}</span></div></div>;
 }
 function Heatmap({ values }: { values: readonly (readonly number[])[] }) {
-  const max = Math.max(1, ...values.flat());
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  return <div className="heatmap-wrap"><div className="heatmap-hours"><span>DAY / HOUR</span>{Array.from({ length: 24 }, (_, i) => <span key={i}>{i % 3 === 0 ? String(i).padStart(2, "0") : ""}</span>)}</div>
-    {values.map((row, day) => <div className="heatmap-row" key={days[day]}><span className="heatmap-day">{days[day]}</span>{row.map((count, hour) => <span key={hour} className="heat-cell" title={`${days[day]} ${String(hour).padStart(2,"0")}:00 · ${count} events`} style={{ opacity: count ? .18 + .82 * count/max : .045 }} />)}</div>)}
-    <div className="heatmap-scale"><span>Less activity</span><i/><span>More activity</span></div>
-  </div>;
+  const [hover,setHover]=useState<{day:number;hour:number}|null>(null);
+  const max=Math.max(1,...values.flat()),days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],active=hover?values[hover.day]?.[hover.hour]??0:null;
+  return <div className="heatmap-wrap"><div className="heatmap-readout" aria-live="polite">
+    {hover&&active!==null?<><strong>{days[hover.day]} · {String(hover.hour).padStart(2,"0")}:00–{String((hover.hour+1)%24).padStart(2,"0")}:00</strong><span>{formatNumber(active)} recorded events</span><small>{((active/max)*100).toFixed(1)}% of peak cell intensity</small></>:<><strong>Inspect an hour</strong><span>Hover, focus or tap a cell for its exact count.</span></>}
+  </div><div className="heatmap-scroll"><div className="heatmap-grid">
+    <div className="heatmap-corner">DAY / HOUR</div>{Array.from({length:24},(_,h)=><span className="heatmap-hour" key={h}>{h%3===0?String(h).padStart(2,"0"):""}</span>)}
+    {values.map((row,day)=><div className="heatmap-row-fragment" key={days[day]}><span className="heatmap-day">{days[day]}</span>{row.map((count,hour)=><button type="button" key={hour} className={hover?.day===day&&hover.hour===hour?"heat-cell active":"heat-cell"} aria-label={days[day]+" "+String(hour).padStart(2,"0")+":00, "+count+" recorded events"} title={days[day]+" "+String(hour).padStart(2,"0")+":00 · "+count+" events"} style={{"--heat":count?(.12+.88*count/max):.035} as React.CSSProperties} onPointerEnter={()=>setHover({day,hour})} onFocus={()=>setHover({day,hour})} onClick={()=>setHover({day,hour})}/>)}</div>)}
+  </div></div><div className="heatmap-scale"><span>Less activity</span><i/><span>More activity</span></div></div>;
 }
 
 function MiniBars({ values }: { values: readonly number[] }) {
@@ -85,39 +87,6 @@ function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; event
   </section>;
 }
 
-function derivePairs(events: readonly MusicEvent[]): { transitions: TrackPair[]; playlists: TrackPair[] } {
-  const transitionMap = new Map<string, { a: MusicEvent; b: MusicEvent; gaps: number[]; sameHour: number }>();
-  const coMap = new Map<string, { a: MusicEvent; b: MusicEvent; gaps: number[]; sameHour: number }>();
-  const add = (map: typeof transitionMap, a: MusicEvent, b: MusicEvent) => {
-    const ka = a.videoId ?? a.track, kb = b.videoId ?? b.track, key = `${ka}→${kb}`;
-    const item = map.get(key) ?? { a, b, gaps: [], sameHour: 0 };
-    item.gaps.push(b.timestampMs-a.timestampMs); if(a.hour===b.hour)item.sameHour++; map.set(key,item);
-  };
-  for(let i=1;i<events.length;i++){const a=events[i-1],b=events[i];if(a&&b&&a.dayKey===b.dayKey&&b.timestampMs-a.timestampMs>=0&&b.timestampMs-a.timestampMs<=90*60_000)add(transitionMap,a,b);}
-  let start=0;
-  while(start<events.length){
-    const first=events[start]; if(!first){start++;continue;}
-    let end=start+1;
-    while(end<events.length){const a=events[end-1],b=events[end];if(!a||!b||a.dayKey!==b.dayKey||b.timestampMs-a.timestampMs>90*60_000)break;end++;}
-    const unique=new Map<string,MusicEvent>(); for(const e of events.slice(start,end))unique.set(e.videoId??e.track,e);
-    const group=[...unique.values()].slice(0,18);
-    for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++){const a=group[i],b=group[j];if(a&&b)add(coMap,a,b);}
-    start=end;
-  }
-  const convert=(item:{a:MusicEvent;b:MusicEvent;gaps:number[];sameHour:number}):TrackPair=>({first:item.a,second:item.b,count:item.gaps.length,medianGapMs:[...item.gaps].sort((a,b)=>a-b)[Math.floor(item.gaps.length/2)]??0,sameHourCount:item.sameHour});
-  return {transitions:[...transitionMap.values()].map(convert).sort((a,b)=>b.count-a.count).slice(0,50),playlists:[...coMap.values()].map(convert).sort((a,b)=>b.count-a.count).slice(0,60)};
-}
-
-function clusterDays(events: readonly MusicEvent[]) {
-  const byDay=new Map<string,number[]>();
-  for(const e of events){const v=byDay.get(e.dayKey)??Array.from({length:24},()=>0);v[e.hour]=(v[e.hour]??0)+1;byDay.set(e.dayKey,v);}
-  const days=[...byDay.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,v])=>({date,v,total:v.reduce((a,b)=>a+b,0),x:v.map(n=>n/(v.reduce((a,b)=>a+b,0)||1))}));
-  if(days.length<3)return [];
-  const centers=[0,Math.floor((days.length-1)/2),days.length-1].map(i=>[...(days[i]?.x??[])]);
-  const assignment=days.map(()=>0);
-  for(let n=0;n<16;n++){days.forEach((d,i)=>{let best=0,dist=Infinity;centers.forEach((c,k)=>{const x=d.x.reduce((s,v,h)=>s+(v-(c[h]??0))**2,0);if(x<dist){dist=x;best=k;}});assignment[i]=best;});for(let k=0;k<3;k++){const members=days.filter((_,i)=>assignment[i]===k);if(members.length)centers[k]=Array.from({length:24},(_,h)=>members.reduce((s,d)=>s+(d.x[h]??0),0)/members.length);}}
-  return centers.map((c,id)=>{const members=days.filter((_,i)=>assignment[i]===id);const peak=c.indexOf(Math.max(...c));return {id,days:members.length,events:members.reduce((s,d)=>s+d.total,0),peak,profile:c,label:peak<6?"Overnight":peak<12?"Morning":peak<17?"Afternoon":peak<22?"Evening":"Late night"};}).filter(x=>x.days).sort((a,b)=>b.days-a.days);
-}
 
 function pearson(x:number[],y:number[]) {
   if(x.length<2)return null;const mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length;let n=0,xx=0,yy=0;
@@ -125,19 +94,34 @@ function pearson(x:number[],y:number[]) {
   return xx&&yy?n/Math.sqrt(xx*yy):null;
 }
 
+function pearson(x:number[],y:number[]) {
+  if(x.length<2||x.length!==y.length)return null;
+  const mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length;let n=0,xx=0,yy=0;
+  for(let i=0;i<x.length;i++){const dx=(x[i]??0)-mx,dy=(y[i]??0)-my;n+=dx*dy;xx+=dx*dx;yy+=dy*dy;}
+  return xx&&yy?n/Math.sqrt(xx*yy):null;
+}
+function canonicalTrackKey(event:MusicEvent) {
+  const title=event.track.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  return `${(event.artist??"").normalize("NFKC").toLocaleLowerCase()}\u0000${title}`;
+}
 function ScatterPlot({ events }: { events: readonly MusicEvent[] }) {
   const [hover,setHover]=useState<number|null>(null);
-  const days=new Map<string,MusicEvent[]>(); for(const e of events){const a=days.get(e.dayKey)??[];a.push(e);days.set(e.dayKey,a);}
-  const data=[...days.entries()].map(([date,a])=>({date,x:a.length,y:new Set(a.map(e=>e.videoId??e.track)).size}));
-  const mx=data.reduce((s,p)=>s+p.x,0)/(data.length||1),my=data.reduce((s,p)=>s+p.y,0)/(data.length||1),cov=data.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0),v=data.reduce((s,p)=>s+(p.x-mx)**2,0),slope=v?cov/v:0,intercept=my-slope*mx;
-  const corr=pearson(data.map(p=>p.x),data.map(p=>p.y)),W=760,H=280,L=55,R=20,T=18,B=38,X=Math.max(1,...data.map(p=>p.x)),Y=Math.max(1,...data.map(p=>p.y));
-  const px=(n:number)=>L+n/X*(W-L-R),py=(n:number)=>T+(H-T-B)*(1-n/Y);
-  return <div className='market-chart'><div className='chart-toolbar'><span className='chart-live-value'>OLS trendline · Pearson r = {corr===null?'—':corr.toFixed(3)} · {data.length} days</span></div><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily event volume versus distinct tracks scatter plot" onPointerLeave={()=>setHover(null)}>
-    {[0,.25,.5,.75,1].map(t=><line key={t} x1={L} x2={W-R} y1={py(Y*t)} y2={py(Y*t)} className='chart-grid'/>)}
-    <line x1={px(0)} y1={py(intercept)} x2={px(X)} y2={py(intercept+slope*X)} stroke='#e8bd67' strokeWidth='2' strokeDasharray='6 5'/>
-    {data.map((p,i)=><circle key={p.date} cx={px(p.x)} cy={py(p.y)} r={hover===i?7:4} fill={hover===i?'#f5d48e':'#53b6e8'} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>)}
-    {hover!==null&&data[hover]&&<g pointerEvents='none'><rect x={Math.min(W-175,px(data[hover].x)+8)} y={Math.max(3,py(data[hover].y)-40)} width='165' height='34' rx='3' fill='#e8bd67'/><text x={Math.min(W-167,px(data[hover].x)+16)} y={Math.max(16,py(data[hover].y)-25)} fill='#15120b' fontSize='10'>{data[hover].date} · {data[hover].x} events</text><text x={Math.min(W-167,px(data[hover].x)+16)} y={Math.max(29,py(data[hover].y)-11)} fill='#15120b' fontSize='10'>{data[hover].y} distinct tracks</text></g>}
-  </svg><div className='chart-footer'><span>One point = one date</span><span>Events vs distinct track IDs</span></div></div>;
+  const data=useMemo(()=>{const days=new Map<string,{events:number;artists:Set<string>;tracks:Set<string>}>();
+    for(const e of events){const d=days.get(e.dayKey)??{events:0,artists:new Set<string>(),tracks:new Set<string>()};d.events++;if(e.artist)d.artists.add(e.artist);d.tracks.add(canonicalTrackKey(e));days.set(e.dayKey,d);}
+    return [...days.entries()].map(([date,d])=>({date,x:d.events,y:d.artists.size,tracks:d.tracks.size})).filter(d=>d.y>0).sort((a,b)=>a.date.localeCompare(b.date));
+  },[events]);
+  const xs=data.map(p=>p.x),ys=data.map(p=>p.y),corr=pearson(xs,ys),mx=xs.reduce((a,b)=>a+b,0)/(xs.length||1),my=ys.reduce((a,b)=>a+b,0)/(ys.length||1);
+  const cov=data.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0),variance=data.reduce((s,p)=>s+(p.x-mx)**2,0),slope=variance?cov/variance:0,intercept=my-slope*mx;
+  const W=820,H=330,L=62,R=24,T=22,B=48,X=Math.max(1,...xs),Y=Math.max(1,...ys),px=(v:number)=>L+v/X*(W-L-R),py=(v:number)=>T+(H-T-B)*(1-v/Y),selected=hover===null?null:data[hover]??null;
+  return <div className="market-chart"><div className="chart-toolbar"><div className="chart-tool-group"><span>DAILY OBSERVATIONS</span><b>{formatNumber(data.length)} days</b></div><div className="chart-stat-strip"><span>Pearson r <b>{corr===null?"—":corr.toFixed(2)}</b></span><span>R² <b>{corr===null?"—":(corr*corr).toFixed(2)}</b></span><span>Fit <b>OLS</b></span></div></div>
+    <div className="chart-frame"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily music events compared with distinct identified artists" onPointerLeave={()=>setHover(null)}><title>Daily event volume versus identified artists</title>
+      {[0,.25,.5,.75,1].map(t=><g key={t}><line x1={L} x2={W-R} y1={py(Y*t)} y2={py(Y*t)} className="chart-grid"/><text x={L-12} y={py(Y*t)+4} textAnchor="end" className="chart-axis">{Math.round(Y*t)}</text></g>)}
+      <line x1={px(0)} y1={py(intercept)} x2={px(X)} y2={py(intercept+slope*X)} stroke="#e8bd67" strokeWidth="2" strokeDasharray="7 6" opacity=".8"/>
+      {data.map((p,i)=><circle key={p.date} cx={px(p.x)} cy={py(p.y)} r={hover===i?7:4} className={hover===i?"scatter-point selected":"scatter-point"} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)} onClick={()=>setHover(i)}/>)}
+      {selected&&<g pointerEvents="none"><line x1={px(selected.x)} x2={px(selected.x)} y1={T} y2={H-B} className="chart-crosshair"/><rect x={Math.min(W-194,Math.max(L,px(selected.x)+10))} y={Math.max(4,py(selected.y)-58)} width="184" height="50" rx="5" className="chart-tooltip-bg"/><text x={Math.min(W-184,Math.max(L+10,px(selected.x)+20))} y={Math.max(20,py(selected.y)-40)} className="chart-tooltip-text">{selected.date} · {selected.x} events</text><text x={Math.min(W-184,Math.max(L+10,px(selected.x)+20))} y={Math.max(37,py(selected.y)-22)} className="chart-tooltip-text">{selected.y} artists · {selected.tracks} tracks</text></g>}
+      <text x={W/2} y={H-9} textAnchor="middle" className="chart-axis">Recorded music events per day →</text><text x="12" y="13" className="chart-axis">IDENTIFIED ARTISTS</text>
+    </svg></div><div className="chart-explainer"><strong>What this measures</strong><span>Each dot is one calendar day. Horizontal = recorded music events. Vertical = distinct Topic-channel artist identities. The dashed line is a descriptive linear fit. Days without identified artists are excluded.</span></div>
+    <div className="chart-footer"><span>{selected?selected.date:"Select a dot to inspect a day"}</span><span>{selected?selected.x+" events · "+selected.y+" artists":"Association is not causation"}</span><span>{selected?selected.tracks+" distinct track titles":"One dot = one day"}</span></div></div>;
 }
 
 function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
