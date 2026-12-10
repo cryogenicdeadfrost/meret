@@ -128,6 +128,8 @@ function pearson(x:number[],y:number[]) {
 function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
   const pairs=useMemo(()=>derivePairs(events),[events]);
   const hours=Array.from({length:24},(_,h)=>events.filter(e=>e.hour===h).length);
+  const trackCounts=new Map<string,number>(); for(const e of events){const key=e.videoId??e.track;trackCounts.set(key,(trackCounts.get(key)??0)+1);}
+  const repeatEventCount=[...trackCounts.values()].reduce((sum,count)=>sum+(count>1?count:0),0);
   const days=new Map<string,MusicEvent[]>();for(const e of events){const a=days.get(e.dayKey)??[];a.push(e);days.set(e.dayKey,a);}
   const daily=[...days.values()];
   const corr=pearson(daily.map(x=>x.length),daily.map(x=>new Set(x.map(e=>e.videoId??e.track)).size));
@@ -137,7 +139,7 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
       <Metric label="MUSIC EVENTS" value={number(events.length)} detail="Recorded YouTube Music entries" icon={Music2}/>
       <Metric label="TRACK IDENTITIES" value={number(new Set(events.map(e=>e.videoId??e.track)).size)} detail="Distinct video IDs / title fallbacks" icon={Disc3}/>
       <Metric label="ARTISTS" value={number(new Set(events.map(e=>e.artist).filter(Boolean)).size)} detail="Explicit Topic-channel metadata" icon={Users}/>
-      <Metric label="RETURN RATE" value={`${events.length?(events.filter(e=>events.some(other=>(other.videoId??other.track)===(e.videoId??e.track)&&other.timestampMs!==e.timestampMs)).length/events.length*100).toFixed(1):"0.0"}%`} detail="Events on tracks with another appearance" icon={Radio}/>
+      <Metric label="RETURN RATE" value={`${events.length?(repeatEventCount/events.length*100).toFixed(1):"0.0"}%`} detail="Events on tracks with another appearance" icon={Radio}/>
     </div>
     <div className="analysis-grid">
       <article className="analysis-card"><SectionTitle index="01" eyebrow="ARTIST DEPTH" title="Artists with the widest catalogue" detail="Ranked by distinct track identities, not raw event count."/>
