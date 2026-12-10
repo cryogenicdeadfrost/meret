@@ -4,7 +4,7 @@
 
 A YouTube Music / YouTube Takeout analysis studio. Temporal mining, artist graphs, Bayesian affinity, questionable attachment to repeat listens, and Wrapped cards that actually cite their own math.
 
-MERET is named after the Egyptian figure associated with music, singing, dancing, and rejoicing. Ambitious brief for a pile of JSON exported by Google. The current release is a working analysis studio with artist drilldowns, temporal mining and session-derived mixes.
+MERET is named after the Egyptian figure associated with music, singing, dancing, and rejoicing. Ambitious brief for a pile of JSON exported by Google. The current release is a working analysis studio with artist drilldowns, temporal mining, directed track transitions, and a momentum-based weekly forecast.
 
 ## Version 2.0.0
 
@@ -21,7 +21,10 @@ The importer is the boring part. The interesting part is what happens after the 
 - Rank artists by distinct songs heard, then by the most-replayed single track in each artist's catalogue.
 - Open artist profiles to inspect track-level frequencies, first/last recorded appearance, and hourly activity.
 - Switch between all history, the last 90 days, and the last 7 days.
-- Explore ordered A → B transitions and repeated same-session co-occurrence pairs.
+- Explore ordered A → B transitions as a directed track network. Edge thickness shows repeated adjacent-event transitions, and edge inspection exposes count and median gap.
+- Inspect the weekday × hour heatmap with keyboard, pointer, and touch interaction, including exact counts and relative intensity.
+- Use the Next Up forecast: a relative momentum score blending 7-, 30-, and 90-day event counts with a lifetime prior. The latest 24 hours are held out of the forecast score to reduce current-session bias.
+- Inspect comeback candidates when a track returns after a 14-day gap, and compare them with lifetime GOAT rankings.
 - Generate session-pair playlist seeds with direct YouTube Music links.
 - Inspect a weekday-by-hour heatmap, hourly distribution, and raw normalized event ledger.
 - Cluster daily hourly distributions with deterministic K-means (K=3) to identify recurring time-of-day shapes.
@@ -30,7 +33,7 @@ The importer is the boring part. The interesting part is what happens after the 
 
 The dashboard is descriptive and event-based. It does not claim that a watch event means a complete play, active attention, or a known duration. No imaginary listening minutes. We have standards.
 
-Sequence transitions use adjacent timestamped music events on the same local date with a maximum 90-minute gap. Session playlist pairs are temporal co-occurrences, not proof of an album or shared theme. K-means uses only 24 hourly event proportions per day. It does not infer genre, mood, or audio similarity. SVM is intentionally absent because this export contains no labelled prediction target. Correlation is descriptive and is never presented as causation.
+Sequence transitions use adjacent timestamped music events on the same local date with a maximum 90-minute gap. Session playlist pairs are temporal co-occurrences, not proof of an album or shared theme. K-means uses only 24 hourly event proportions per day. It does not infer genre, mood, or audio similarity. SVM is intentionally absent because this export contains no labelled prediction target. Correlation is descriptive and is never presented as causation. The scatter plot compares daily event volume with distinct identified artist count, avoiding the mechanically coupled event-count versus distinct-track-count comparison.
 
 ## Development
 
@@ -64,7 +67,7 @@ Google Takeout's \`watch-history.json\` is a top-level JSON array. Records can c
 2. Keep performer, uploader, label, and channel identities separate.
 3. Preserve repeated events.
 4. Parse timestamps once and keep invalid timestamps visible in diagnostics.
-5. Analytics run off the UI thread.
+5. Analytics run off the UI thread. Dashboard aggregations are computed in linear passes over the selected event set; chart components reuse precomputed aggregates instead of rescanning the event log for every cell.
 6. No \`any\` in the core engine.
 7. No unbounded all-pairs graph construction.
 8. Every metric documents its unit, denominator, assumptions, and edge cases.
@@ -77,7 +80,7 @@ The import and first-pass analysis run in your browser. The file is passed to a 
 
 ## Roadmap
 
-The current release covers ingestion, source separation, artist-level catalogues, repeat-return analysis, session transitions, co-occurrence playlists, hourly heatmaps, K-means temporal clustering, and raw event inspection. Better performer resolution, sparse artist graphs, survival analysis, Bayesian affinity, audio metadata enrichment, and the Wrapped card studio remain future milestones. Advanced ML is welcome. Cargo-cult ML is not.
+The current release covers ingestion, source separation, artist-level catalogues, repeat-return analysis, session transitions, directed track networks, interactive hourly heatmaps, K-means temporal clustering, a momentum-based next-week ranking, comeback detection, and raw event inspection. Better performer resolution, sparse artist graphs, survival analysis, Bayesian affinity, audio metadata enrichment, and the Wrapped card studio remain future milestones. Advanced ML is welcome. Cargo-cult ML is not.
 
 ## License
 
