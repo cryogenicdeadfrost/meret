@@ -28,25 +28,20 @@ function SectionTitle({ index, eyebrow, title, detail }: { index: string; eyebro
   return <div className="section-title"><div className="card-kicker">{index} / {eyebrow}</div><h3>{title}</h3>{detail && <p>{detail}</p>}</div>;
 }
 
-function BarChart({ values, labels, color = "gold", height = 220 }: { values: readonly number[]; labels: readonly string[]; color?: "gold" | "blue"; height?: number }) {
-  const width = 760, left = 44, right = 18, top = 16, bottom = 36;
-  const max = Math.max(1, ...values);
-  const plotH = height - top - bottom, plotW = width - left - right;
-  const step = plotW / Math.max(1, values.length);
-  const ticks = [0, .25, .5, .75, 1];
-  return <div className="chart-frame">
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Bar chart with labelled axes and grid lines">
-      {ticks.map((tick) => <g key={tick}><line x1={left} x2={width-right} y1={top+plotH*(1-tick)} y2={top+plotH*(1-tick)} className="chart-grid"/><text x={left-9} y={top+plotH*(1-tick)+4} textAnchor="end" className="chart-axis">{Math.round(max*tick)}</text></g>)}
-      {values.map((value, i) => {
-        const barW = Math.max(2, step * .72), x = left + i*step + (step-barW)/2, barH = (value/max)*plotH;
-        return <g key={labels[i] ?? i}><rect x={x} y={top+plotH-barH} width={barW} height={barH} rx="2" className={color === "gold" ? "chart-bar-gold" : "chart-bar-blue"}><title>{labels[i]}: {value} events</title></rect>{(values.length <= 12 || i % 3 === 0) && <text x={x+barW/2} y={height-12} textAnchor="middle" className="chart-axis">{labels[i]}</text>}</g>;
-      })}
-      <text x="12" y="12" className="chart-axis">EVENTS</text>
-    </svg>
-    <div className="chart-legend"><span><i className={color === "gold" ? "legend-gold" : "legend-blue"}/> Recorded events</span><span>Scale: 0–{formatNumber(max)}</span></div>
-  </div>;
+function BarChart({ values, labels, color = "gold", height = 260 }: { values: readonly number[]; labels: readonly string[]; color?: "gold" | "blue"; height?: number }) {
+  const [mode,setMode]=useState<"line"|"bars">("line");
+  const [hover,setHover]=useState<number|null>(null);
+  const width=900,left=58,right=22,top=22,bottom=42,plotW=width-left-right,plotH=height-top-bottom;
+  const max=Math.max(1,...values),step=plotW/Math.max(1,values.length),x=(i:number)=>left+step*(i+.5),y=(v:number)=>top+plotH-(v/max)*plotH;
+  const points=values.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+  return <div className="market-chart"><div className="chart-toolbar"><div className="chart-tool-group"><span>STYLE</span><button type="button" className={mode==="line"?"selected":""} onClick={()=>setMode("line")}>Line</button><button type="button" className={mode==="bars"?"selected":""} onClick={()=>setMode("bars")}>Bars</button></div><span className="chart-live-value">{hover===null?"MOVE CROSSHAIR":`${labels[hover]} · ${formatNumber(values[hover]??0)} events`}</span></div>
+    <div className="chart-frame"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Interactive time series chart" onPointerLeave={()=>setHover(null)}>
+      {[0,.25,.5,.75,1].map(t=><g key={t}><line x1={left} x2={width-right} y1={top+plotH*(1-t)} y2={top+plotH*(1-t)} className="chart-grid"/><text x={left-12} y={top+plotH*(1-t)+4} textAnchor="end" className="chart-axis">{formatNumber(Math.round(max*t))}</text></g>)}
+      {mode==="bars"?values.map((v,i)=><rect key={i} x={left+i*step+step*.22} y={y(v)} width={Math.max(2,step*.56)} height={Math.max(0,top+plotH-y(v))} className={color==="gold"?"chart-bar-gold":"chart-bar-blue"} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>):<><polyline points={points} fill="none" stroke={color==="gold"?"#e8bd67":"#53b6e8"} strokeWidth="2.5" strokeLinejoin="round"/>{values.map((v,i)=><circle key={i} cx={x(i)} cy={y(v)} r={hover===i?6:3} fill="#0b111c" stroke={color==="gold"?"#f3c66e":"#67c9f5"} strokeWidth="2" onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>)}</>}
+      {hover!==null&&<g pointerEvents="none"><line x1={x(hover)} x2={x(hover)} y1={top} y2={top+plotH} stroke="#dce6f4" strokeDasharray="4 4"/><rect x={Math.min(width-right-92,Math.max(left,x(hover)-44))} y={Math.max(2,y(values[hover]??0)-31)} width="88" height="23" rx="3" fill="#e8bd67"/><text x={x(hover)} y={Math.max(17,y(values[hover]??0)-16)} textAnchor="middle" fill="#15120b" fontSize="11" fontWeight="700">{formatNumber(values[hover]??0)}</text></g>}
+      {labels.map((label,i)=>(values.length<=12||i%Math.ceil(values.length/12)===0)&&<text key={i} x={x(i)} y={height-13} textAnchor="middle" className="chart-axis">{label}</text>)}
+    </svg></div><div className="chart-footer"><span>{labels[0]??"—"}</span><span>Recorded events · local device time</span><span>{labels[labels.length-1]??"—"}</span></div></div>;
 }
-
 function Heatmap({ values }: { values: readonly (readonly number[])[] }) {
   const max = Math.max(1, ...values.flat());
   const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -75,7 +70,7 @@ function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; event
   const own = events.filter((event) => event.artist === artist.name);
   const counts = new Map<string, { track: ArtistTrack; count: number }>();
   for (const event of own) {
-    const key = event.videoId ?? event.track.toLowerCase();
+    const key = event.track.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const previous = counts.get(key);
     counts.set(key, { track: { key, title: event.track, videoId: event.videoId, url: event.url, count: 0, firstHeard: event.timestamp, lastHeard: event.timestamp }, count: (previous?.count ?? 0) + 1 });
   }
@@ -130,8 +125,25 @@ function pearson(x:number[],y:number[]) {
   return xx&&yy?n/Math.sqrt(xx*yy):null;
 }
 
+function ScatterPlot({ events }: { events: readonly MusicEvent[] }) {
+  const [hover,setHover]=useState<number|null>(null);
+  const days=new Map<string,MusicEvent[]>(); for(const e of events){const a=days.get(e.dayKey)??[];a.push(e);days.set(e.dayKey,a);}
+  const data=[...days.entries()].map(([date,a])=>({date,x:a.length,y:new Set(a.map(e=>e.videoId??e.track)).size}));
+  const mx=data.reduce((s,p)=>s+p.x,0)/(data.length||1),my=data.reduce((s,p)=>s+p.y,0)/(data.length||1),cov=data.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0),v=data.reduce((s,p)=>s+(p.x-mx)**2,0),slope=v?cov/v:0,intercept=my-slope*mx;
+  const corr=pearson(data.map(p=>p.x),data.map(p=>p.y)),W=760,H=280,L=55,R=20,T=18,B=38,X=Math.max(1,...data.map(p=>p.x)),Y=Math.max(1,...data.map(p=>p.y));
+  const px=(n:number)=>L+n/X*(W-L-R),py=(n:number)=>T+(H-T-B)*(1-n/Y);
+  return <div className='market-chart'><div className='chart-toolbar'><span className='chart-live-value'>OLS trendline · Pearson r = {corr===null?'—':corr.toFixed(3)} · {data.length} days</span></div><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily event volume versus distinct tracks scatter plot" onPointerLeave={()=>setHover(null)}>
+    {[0,.25,.5,.75,1].map(t=><line key={t} x1={L} x2={W-R} y1={py(Y*t)} y2={py(Y*t)} className='chart-grid'/>)}
+    <line x1={px(0)} y1={py(intercept)} x2={px(X)} y2={py(intercept+slope*X)} stroke='#e8bd67' strokeWidth='2' strokeDasharray='6 5'/>
+    {data.map((p,i)=><circle key={p.date} cx={px(p.x)} cy={py(p.y)} r={hover===i?7:4} fill={hover===i?'#f5d48e':'#53b6e8'} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>)}
+    {hover!==null&&data[hover]&&<g pointerEvents='none'><rect x={Math.min(W-175,px(data[hover].x)+8)} y={Math.max(3,py(data[hover].y)-40)} width='165' height='34' rx='3' fill='#e8bd67'/><text x={Math.min(W-167,px(data[hover].x)+16)} y={Math.max(16,py(data[hover].y)-25)} fill='#15120b' fontSize='10'>{data[hover].date} · {data[hover].x} events</text><text x={Math.min(W-167,px(data[hover].x)+16)} y={Math.max(29,py(data[hover].y)-11)} fill='#15120b' fontSize='10'>{data[hover].y} distinct tracks</text></g>}
+  </svg><div className='chart-footer'><span>One point = one date</span><span>Events vs distinct track IDs</span></div></div>;
+}
+
 function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
   const pairs=useMemo(()=>derivePairs(events),[events]);
+  const activeSessions=music.sessions.filter(session=>events.some(event=>event.timestampMs>=session.startMs&&event.timestampMs<=session.endMs));
+  const longestSession=activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs)[0]??null;
   const hours=Array.from({length:24},(_,h)=>events.filter(e=>e.hour===h).length);
   const trackCounts=new Map<string,number>(); for(const e of events){const key=e.videoId??e.track;trackCounts.set(key,(trackCounts.get(key)??0)+1);}
   const repeatEventCount=[...trackCounts.values()].reduce((sum,count)=>sum+(count>1?count:0),0);
@@ -169,6 +181,16 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
       <div className="correlation-readout"><strong>{corr===null?"—":corr.toFixed(3)}</strong><span>{corr===null?"Not enough variation":Math.abs(corr)>=.7?"Strong linear association":Math.abs(corr)>=.35?"Moderate linear association":"Weak linear association"}</span></div>
       <p className="metric-footnote">This measures association only. Takeout contains event timestamps but no reliable play duration, completion, pause, or attention signal. It cannot establish that time of day causes a listening choice, or estimate hours heard.</p>
     </article>
+
+    <div className='analysis-grid'>
+      <article className='analysis-card'><SectionTitle index='08' eyebrow='SESSION DETECTION' title='Longest observed music stretch' detail='A session ends after 45 minutes without a recorded event. Span is first-to-last event, not verified playback time.'/>
+        <div className='session-highlight'><strong>{longestSession?gapLabel(longestSession.observedSpanMs):'—'}</strong><span>Longest observed session span</span><small>{longestSession?`${formatNumber(longestSession.eventCount)} events · ${longestSession.dayKey}`:'No sessions'}</small></div>
+        <div className='rank-row'><span>Detected sessions</span><strong>{formatNumber(activeSessions.length)}</strong></div><div className='rank-row'><span>Median observed span</span><strong>{music.medianSessionSpanMs===null?'—':gapLabel(music.medianSessionSpanMs)}</strong></div>
+        {activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs).slice(0,5).map((s,i)=><div className='session-row' key={s.id}><span>#{i+1} · {s.dayKey} · {s.eventCount} events</span><strong>{gapLabel(s.observedSpanMs)}</strong></div>)}
+      </article><article className='analysis-card'><SectionTitle index='09' eyebrow='DAYPART SIGNATURE' title='When sessions begin' detail='Sessions are grouped by their local start hour.'/>
+        {music.daypartActivity.map(p=><div className='rank-row' key={p.label}><span>{p.label}<small className='subrank'>{p.events} events</small></span><strong>{p.sessions} sessions</strong></div>)}
+      </article></div>
+    <article className='analysis-card wide-card'><SectionTitle index='10' eyebrow='SCATTER / CORRELATION' title='Daily volume against track variety' detail='Hover a point to inspect its date, event count and distinct track count. Dashed line is a descriptive least-squares fit.'/><ScatterPlot events={events}/></article>
   </>;
 }
 
@@ -232,18 +254,22 @@ function DataPage({ events }: { events: readonly MusicEvent[] }) {
 
 function MusicDashboard({ summary, fileName }: { summary: ImportSummary; fileName: string }) {
   const [range,setRange]=useState<Range>("all");
+  const [customFrom,setCustomFrom]=useState("");
+  const [customTo,setCustomTo]=useState("");
   const [page,setPage]=useState<Page>("overview");
   const [selectedArtist,setSelectedArtist]=useState<string|null>(null);
   const timeline=summary.music.timeline;
   const end=timeline[timeline.length-1]?.timestampMs??0;
   const cutoff=range==="7d"?end-7*86400_000:range==="90d"?end-90*86400_000:Number.NEGATIVE_INFINITY;
-  const events=useMemo(()=>timeline.filter(e=>e.timestampMs>=cutoff),[timeline,cutoff]);
+  const fromMs=customFrom?new Date(`${customFrom}T00:00:00`).getTime():cutoff;
+  const toMs=customTo?new Date(`${customTo}T23:59:59.999`).getTime():Number.POSITIVE_INFINITY;
+  const events=useMemo(()=>timeline.filter(e=>e.timestampMs>=fromMs&&e.timestampMs<=toMs),[timeline,fromMs,toMs]);
   const selected=selectedArtist?summary.music.artists.find(a=>a.name===selectedArtist):undefined;
-  const rangeLabel=range==="all"?"FULL HISTORY":range==="90d"?"LAST 90 DAYS":"LAST 7 DAYS";
+  const rangeLabel=customFrom||customTo?"CUSTOM RANGE":range==="all"?"FULL HISTORY":range==="90d"?"LAST 90 DAYS":"LAST 7 DAYS";
   const nav: {id:Page;label:string;icon:typeof Music2}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"artists",label:"Artists",icon:Users},{id:"patterns",label:"Patterns",icon:Layers3},{id:"playlists",label:"Session playlists",icon:Disc3},{id:"data",label:"Raw events",icon:Radio}];
   return <section className="dashboard">
     <div className="dashboard-heading"><div><div className="eyebrow"><span className="eyebrow-line"/> HISTORY ANALYSED / {rangeLabel}</div><h2>Your music,<br/><em>under the microscope.</em></h2></div><p className="file-label">{fileName} · {formatNumber(summary.totalRecords)} source records</p></div>
-    <div className="dashboard-controls"><div className="dataset-tabs" role="tablist" aria-label="Analysis section">{nav.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setSelectedArtist(null);}}><Icon size={14}/>{item.label}</button>;})}</div><div className="range-switch" aria-label="Analysis date range">{(["all","90d","7d"] as const).map(v=><button type="button" key={v} className={range===v?"active":""} onClick={()=>{setRange(v);setSelectedArtist(null);}}>{v==="all"?"All time":v==="90d"?"90 days":"7 days"}</button>)}</div></div>
+    <div className="dashboard-controls"><div className="dataset-tabs" role="tablist" aria-label="Analysis section">{nav.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setSelectedArtist(null);}}><Icon size={14}/>{item.label}</button>;})}</div><div className="range-switch" aria-label="Analysis date range">{(["all","90d","7d"] as const).map(v=><button type="button" key={v} className={range===v?"active":""} onClick={()=>{setRange(v);setCustomFrom("");setCustomTo("");setSelectedArtist(null);}}>{v==="all"?"All time":v==="90d"?"90 days":"7 days"}</button>)}<label className="date-filter">FROM <input type="date" value={customFrom} onChange={e=>{setCustomFrom(e.target.value);setRange("all");}}/></label><label className="date-filter">TO <input type="date" value={customTo} onChange={e=>{setCustomTo(e.target.value);setRange("all");}}/></label></div></div>
     {selected&&page==="artists"?<ArtistDetail artist={selected} events={events} onBack={()=>setSelectedArtist(null)}/>:page==="overview"?<Overview events={events} music={summary.music}/>:page==="artists"?<ArtistsPage artists={summary.music.artists} events={events} onSelect={setSelectedArtist}/>:page==="patterns"?<PatternsPage events={events}/>:page==="playlists"?<PlaylistsPage events={events}/>:<DataPage events={events}/>}
     <div className="diagnostics"><span><strong>{formatNumber(summary.diagnostics.missingTimestamp)}</strong> missing timestamps</span><span><strong>{formatNumber(summary.diagnostics.missingTitle)}</strong> missing titles</span><span><strong>{formatNumber(summary.diagnostics.excludedCommunityPosts)}</strong> community posts excluded</span><span>Time zone: device local</span></div>
     <p className="caveat"><Activity size={13}/> Takeout records events, not verified full plays. No listening minutes or causal claims are inferred. All song links open YouTube Music.</p>
