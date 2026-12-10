@@ -202,7 +202,7 @@ function buildArtistProfiles(timeline: MusicEvent[]): ArtistProfile[] {
     if (!event.artist) continue;
     const profile = artists.get(event.artist) ?? { events: [], tracks: new Map<string, MusicEvent[]>() };
     profile.events.push(event);
-    const key = `${event.artist.toLocaleLowerCase()}\u0000${event.track.normalize("NFKC").toLocaleLowerCase().replace(/[^a-z0-9]+/gi, " ").trim()}`;
+    const key = `${event.artist.toLocaleLowerCase()}\u0000${event.track.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()}`;
     const tracks = profile.tracks.get(key) ?? [];
     tracks.push(event);
     profile.tracks.set(key, tracks);
