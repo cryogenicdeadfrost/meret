@@ -199,10 +199,25 @@ function PatternsPage({ events }: { events: readonly MusicEvent[] }) {
 
 function PlaylistsPage({ events }: { events: readonly MusicEvent[] }) {
   const pairs=useMemo(()=>derivePairs(events).playlists,[events]);
-  return <section className="page-panel"><SectionTitle index="SESSION MIXTAPE" eyebrow="DATA-DERIVED PLAYLISTS" title="Tracks that repeatedly share a session" detail="Pairs are built from distinct tracks observed within the same session, where consecutive events are no more than 90 minutes apart. Each pair is a compact, evidence-backed playlist seed."/>
-    <div className="playlist-note"><Sparkles size={16}/><span>Not an album detector. The export has no album IDs, genre tags or audio embeddings. These groupings mean temporal co-occurrence, not confirmed album/theme similarity.</span></div>
-    <div className="playlist-grid">{pairs.map((pair,i)=><article className="playlist-card" key={i}><div className="playlist-number">SESSION PAIR / {String(i+1).padStart(2,"0")}</div><div className="playlist-track"><span className="playlist-index">01</span><div><strong>{pair.first.track}</strong><small>{pair.first.artist??"Artist unavailable"}</small></div><TrackLink item={pair.first} label="Open first track"/></div><div className="playlist-track"><span className="playlist-index">02</span><div><strong>{pair.second.track}</strong><small>{pair.second.artist??"Artist unavailable"}</small></div><TrackLink item={pair.second} label="Open second track"/></div><div className="playlist-footer"><strong>{pair.count} shared sessions</strong><span>median separation {gapLabel(pair.medianGapMs)}</span></div></article>)}</div>
-    {!pairs.length&&<p className="empty-state">No repeated session pair found in this time range.</p>}
+  const groups=useMemo(()=>{
+    const map=new Map<string,{anchor:RecentTrack; neighbours:Map<string,{track:RecentTrack;count:number}>}>();
+    const add=(anchor:RecentTrack,other:RecentTrack,count:number)=>{
+      const key=anchor.videoId??anchor.track;
+      const group=map.get(key)??{anchor,neighbours:new Map<string,{track:RecentTrack;count:number}>()};
+      const otherKey=other.videoId??other.track;
+      const old=group.neighbours.get(otherKey);
+      group.neighbours.set(otherKey,{track:other,count:(old?.count??0)+count});
+      map.set(key,group);
+    };
+    for(const pair of pairs){add(pair.first,pair.second,pair.count);add(pair.second,pair.first,pair.count);}
+    return [...map.values()].map(group=>({anchor:group.anchor,tracks:[...group.neighbours.values()].sort((a,b)=>b.count-a.count).slice(0,5),support:[...group.neighbours.values()].reduce((sum,item)=>sum+item.count,0)})).filter(group=>group.tracks.length>=2).sort((a,b)=>b.support-a.support).slice(0,12);
+  },[pairs]);
+  return <section className="page-panel"><SectionTitle index="SESSION MIXTAPE" eyebrow="DATA-DERIVED PLAYLISTS" title="Tracks that repeatedly share a session" detail="Each mix starts with an anchor track and adds tracks most often found in the same short listening sessions. Ordered by repeated co-occurrence support."/>
+    <div className="playlist-note"><Sparkles size={16}/><span>Not an album detector. The export has no album IDs, genre tags or audio embeddings. These mixes represent temporal co-occurrence, not confirmed album/theme similarity. Open each track to inspect it on YouTube Music.</span></div>
+    <div className="playlist-grid">{groups.map((group,i)=><article className="playlist-card" key={group.anchor.videoId??group.anchor.track}><div className="playlist-number">SESSION MIX / {String(i+1).padStart(2,"0")} · {group.support} CO-OCCURRENCE COUNTS</div>
+      {[group.anchor,...group.tracks.map(item=>item.track)].map((track,index)=><div className="playlist-track" key={track.videoId??track.track}><span className="playlist-index">{String(index+1).padStart(2,"0")}</span><div><strong>{track.track}</strong><small>{track.artist??"Artist unavailable"}{index>0? ` · ${group.tracks[index-1]?.count??0} shared sessions`:" · anchor track"}</small></div><TrackLink item={track} label="Open track on YouTube Music"/></div>)}
+      <div className="playlist-footer"><strong>{group.tracks.length+1} tracks</strong><span>Built from repeated same-session appearances</span></div></article>)}</div>
+    {!groups.length&&<p className="empty-state">No repeated session groups with at least three distinct tracks in this time range.</p>}
   </section>;
 }
 
