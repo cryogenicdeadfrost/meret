@@ -33,9 +33,9 @@ function BarChart({ values, labels, color = "gold", height = 260 }: { values: re
   const [hover,setHover]=useState<number|null>(null);
   const width=900,left=58,right=22,top=22,bottom=42,plotW=width-left-right,plotH=height-top-bottom;
   const max=Math.max(1,...values),step=plotW/Math.max(1,values.length),x=(i:number)=>left+step*(i+.5),y=(v:number)=>top+plotH-(v/max)*plotH;
-  const points=values.map((v,i)=>x(i)+","+y(v)).join(" ");
-  return <div className="market-chart"><div className="chart-toolbar"><div className="chart-tool-group"><span>STYLE</span><button className={mode==="line"?"selected":""} onClick={()=>setMode("line")}>Line</button><button className={mode==="bars"?"selected":""} onClick={()=>setMode("bars")}>Bars</button></div><span className="chart-live-value">{hover===null?"MOVE CROSSHAIR":labels[hover]+" · "+formatNumber(values[hover]??0)+" events"}</span></div>
-    <div className="chart-frame"><svg viewBox={"0 0 "+width+" "+height} role="img" aria-label="Interactive time series chart" onPointerLeave={()=>setHover(null)}>
+  const points=values.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+  return <div className="market-chart"><div className="chart-toolbar"><div className="chart-tool-group"><span>STYLE</span><button type="button" className={mode==="line"?"selected":""} onClick={()=>setMode("line")}>Line</button><button type="button" className={mode==="bars"?"selected":""} onClick={()=>setMode("bars")}>Bars</button></div><span className="chart-live-value">{hover===null?"MOVE CROSSHAIR":`${labels[hover]} · ${formatNumber(values[hover]??0)} events`}</span></div>
+    <div className="chart-frame"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Interactive time series chart" onPointerLeave={()=>setHover(null)}>
       {[0,.25,.5,.75,1].map(t=><g key={t}><line x1={left} x2={width-right} y1={top+plotH*(1-t)} y2={top+plotH*(1-t)} className="chart-grid"/><text x={left-12} y={top+plotH*(1-t)+4} textAnchor="end" className="chart-axis">{formatNumber(Math.round(max*t))}</text></g>)}
       {mode==="bars"?values.map((v,i)=><rect key={i} x={left+i*step+step*.22} y={y(v)} width={Math.max(2,step*.56)} height={Math.max(0,top+plotH-y(v))} className={color==="gold"?"chart-bar-gold":"chart-bar-blue"} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>):<><polyline points={points} fill="none" stroke={color==="gold"?"#e8bd67":"#53b6e8"} strokeWidth="2.5" strokeLinejoin="round"/>{values.map((v,i)=><circle key={i} cx={x(i)} cy={y(v)} r={hover===i?6:3} fill="#0b111c" stroke={color==="gold"?"#f3c66e":"#67c9f5"} strokeWidth="2" onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>)}</>}
       {hover!==null&&<g pointerEvents="none"><line x1={x(hover)} x2={x(hover)} y1={top} y2={top+plotH} stroke="#dce6f4" strokeDasharray="4 4"/><rect x={Math.min(width-right-92,Math.max(left,x(hover)-44))} y={Math.max(2,y(values[hover]??0)-31)} width="88" height="23" rx="3" fill="#e8bd67"/><text x={x(hover)} y={Math.max(17,y(values[hover]??0)-16)} textAnchor="middle" fill="#15120b" fontSize="11" fontWeight="700">{formatNumber(values[hover]??0)}</text></g>}
@@ -132,7 +132,7 @@ function ScatterPlot({ events }: { events: readonly MusicEvent[] }) {
   const mx=data.reduce((s,p)=>s+p.x,0)/(data.length||1),my=data.reduce((s,p)=>s+p.y,0)/(data.length||1),cov=data.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0),v=data.reduce((s,p)=>s+(p.x-mx)**2,0),slope=v?cov/v:0,intercept=my-slope*mx;
   const corr=pearson(data.map(p=>p.x),data.map(p=>p.y)),W=760,H=280,L=55,R=20,T=18,B=38,X=Math.max(1,...data.map(p=>p.x)),Y=Math.max(1,...data.map(p=>p.y));
   const px=(n:number)=>L+n/X*(W-L-R),py=(n:number)=>T+(H-T-B)*(1-n/Y);
-  return <div className='market-chart'><div className='chart-toolbar'><span className='chart-live-value'>OLS trendline · Pearson r = {corr===null?'—':corr.toFixed(3)} · {data.length} days</span></div><svg viewBox={'0 0 '+W+' '+H} onPointerLeave={()=>setHover(null)}>
+  return <div className='market-chart'><div className='chart-toolbar'><span className='chart-live-value'>OLS trendline · Pearson r = {corr===null?'—':corr.toFixed(3)} · {data.length} days</span></div><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily event volume versus distinct tracks scatter plot" onPointerLeave={()=>setHover(null)}>
     {[0,.25,.5,.75,1].map(t=><line key={t} x1={L} x2={W-R} y1={py(Y*t)} y2={py(Y*t)} className='chart-grid'/>)}
     <line x1={px(0)} y1={py(intercept)} x2={px(X)} y2={py(intercept+slope*X)} stroke='#e8bd67' strokeWidth='2' strokeDasharray='6 5'/>
     {data.map((p,i)=><circle key={p.date} cx={px(p.x)} cy={py(p.y)} r={hover===i?7:4} fill={hover===i?'#f5d48e':'#53b6e8'} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>)}
@@ -184,7 +184,7 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
 
     <div className='analysis-grid'>
       <article className='analysis-card'><SectionTitle index='08' eyebrow='SESSION DETECTION' title='Longest observed music stretch' detail='A session ends after 45 minutes without a recorded event. Span is first-to-last event, not verified playback time.'/>
-        <div className='session-highlight'><strong>{longestSession?gapLabel(longestSession.observedSpanMs):'—'}</strong><span>Longest observed session span</span><small>{longestSession?formatNumber(longestSession.eventCount)+' events · '+longestSession.dayKey:'No sessions'}</small></div>
+        <div className='session-highlight'><strong>{longestSession?gapLabel(longestSession.observedSpanMs):'—'}</strong><span>Longest observed session span</span><small>{longestSession?`${formatNumber(longestSession.eventCount)} events · ${longestSession.dayKey}`:'No sessions'}</small></div>
         <div className='rank-row'><span>Detected sessions</span><strong>{formatNumber(activeSessions.length)}</strong></div><div className='rank-row'><span>Median observed span</span><strong>{music.medianSessionSpanMs===null?'—':gapLabel(music.medianSessionSpanMs)}</strong></div>
         {activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs).slice(0,5).map((s,i)=><div className='session-row' key={s.id}><span>#{i+1} · {s.dayKey} · {s.eventCount} events</span><strong>{gapLabel(s.observedSpanMs)}</strong></div>)}
       </article><article className='analysis-card'><SectionTitle index='09' eyebrow='DAYPART SIGNATURE' title='When sessions begin' detail='Sessions are grouped by their local start hour.'/>
@@ -261,8 +261,8 @@ function MusicDashboard({ summary, fileName }: { summary: ImportSummary; fileNam
   const timeline=summary.music.timeline;
   const end=timeline[timeline.length-1]?.timestampMs??0;
   const cutoff=range==="7d"?end-7*86400_000:range==="90d"?end-90*86400_000:Number.NEGATIVE_INFINITY;
-  const fromMs=customFrom?new Date(customFrom+"T00:00:00").getTime():cutoff;
-  const toMs=customTo?new Date(customTo+"T23:59:59.999").getTime():Number.POSITIVE_INFINITY;
+  const fromMs=customFrom?new Date(`${customFrom}T00:00:00`).getTime():cutoff;
+  const toMs=customTo?new Date(`${customTo}T23:59:59.999`).getTime():Number.POSITIVE_INFINITY;
   const events=useMemo(()=>timeline.filter(e=>e.timestampMs>=fromMs&&e.timestampMs<=toMs),[timeline,fromMs,toMs]);
   const selected=selectedArtist?summary.music.artists.find(a=>a.name===selectedArtist):undefined;
   const rangeLabel=customFrom||customTo?"CUSTOM RANGE":range==="all"?"FULL HISTORY":range==="90d"?"LAST 90 DAYS":"LAST 7 DAYS";
