@@ -137,7 +137,7 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
       <Metric label="MUSIC EVENTS" value={number(events.length)} detail="Recorded YouTube Music entries" icon={Music2}/>
       <Metric label="TRACK IDENTITIES" value={number(new Set(events.map(e=>e.videoId??e.track)).size)} detail="Distinct video IDs / title fallbacks" icon={Disc3}/>
       <Metric label="ARTISTS" value={number(new Set(events.map(e=>e.artist).filter(Boolean)).size)} detail="Explicit Topic-channel metadata" icon={Users}/>
-      <Metric label="RETURN RATE" value={`${events.length?(events.filter(e=>events.some(other=>(other.videoId??other.track)===(e.videoId??e.track)&&other.timestampMs!==e.timestampMs)).length/events.length*100).toFixed(1):"0.0"}%`} detail="Events on tracks with another appearance" icon={RepeatIcon}/>
+      <Metric label="RETURN RATE" value={`${events.length?(events.filter(e=>events.some(other=>(other.videoId??other.track)===(e.videoId??e.track)&&other.timestampMs!==e.timestampMs)).length/events.length*100).toFixed(1):"0.0"}%`} detail="Events on tracks with another appearance" icon={Radio}/>
     </div>
     <div className="analysis-grid">
       <article className="analysis-card"><SectionTitle index="01" eyebrow="ARTIST DEPTH" title="Artists with the widest catalogue" detail="Ranked by distinct track identities, not raw event count."/>
@@ -165,7 +165,6 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
   </>;
 }
 
-function RepeatIcon({ size=15 }: { size?: number }) { return <Radio size={size}/>; }
 
 function ArtistsPage({ artists, events, onSelect }: { artists: readonly ArtistProfile[]; events: readonly MusicEvent[]; onSelect: (name:string)=>void }) {
   const ranked=artists.map(a=>{const own=events.filter(e=>e.artist===a.name);const counts=new Map<string,{title:string;count:number}>();for(const e of own){const k=e.videoId??e.track;const old=counts.get(k);counts.set(k,{title:e.track,count:(old?.count??0)+1});}const top=[...counts.values()].sort((x,y)=>y.count-x.count)[0];return {name:a.name,events:own.length,songs:counts.size,top};}).filter(a=>a.events>0).sort((a,b)=>b.songs-a.songs||b.events-a.events);
