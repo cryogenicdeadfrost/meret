@@ -70,7 +70,7 @@ function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; event
   const own = events.filter((event) => event.artist === artist.name);
   const counts = new Map<string, { track: ArtistTrack; count: number }>();
   for (const event of own) {
-    const key = event.track.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const key = event.track.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     const previous = counts.get(key);
     counts.set(key, { track: { key, title: event.track, videoId: event.videoId, url: event.url, count: 0, firstHeard: event.timestamp, lastHeard: event.timestamp }, count: (previous?.count ?? 0) + 1 });
   }
