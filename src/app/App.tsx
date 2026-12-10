@@ -194,6 +194,37 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
 }
 
 
+function ForecastPage({ events }: { events: readonly MusicEvent[] }) {
+  const model=useMemo(()=>{
+    if(!events.length)return null;
+    const sorted=[...events].sort((a,b)=>a.timestampMs-b.timestampMs),latest=sorted[sorted.length-1]?.timestampMs??0,day=86_400_000,cut24=latest-day,cut7=latest-7*day,cut30=latest-30*day,cut90=latest-90*day;
+    const map=new Map<string,{track:RecentTrack;all:number;d7:number;d30:number;d90:number;recent:number;last:number;previous:number|null}>();
+    for(const e of sorted){const k=canonicalTrackKey(e),v=map.get(k)??{track:e,all:0,d7:0,d30:0,d90:0,recent:0,last:0,previous:null};v.all++;if(e.timestampMs>=cut90)v.d90++;if(e.timestampMs>=cut30)v.d30++;if(e.timestampMs>=cut7&&e.timestampMs<cut24)v.d7++;if(e.timestampMs>=cut24)v.recent++;if(v.last)v.previous=v.last;v.last=e.timestampMs;map.set(k,v);}
+    const rows=[...map.values()],max7=Math.max(1,...rows.map(x=>x.d7)),max30=Math.max(1,...rows.map(x=>x.d30)),max90=Math.max(1,...rows.map(x=>x.d90)),maxAll=Math.max(1,...rows.map(x=>x.all));
+    const scored=rows.map(v=>({...v,score:100*(.42*Math.log1p(v.d7)/Math.log1p(max7)+.30*Math.log1p(v.d30)/Math.log1p(max30)+.18*Math.log1p(v.d90)/Math.log1p(max90)+.10*Math.log1p(v.all)/Math.log1p(maxAll)),gap:v.previous?v.last-v.previous:null})).sort((a,b)=>b.score-a.score);
+    const daily=Array.from({length:7},(_,i)=>{const date=new Date(latest-(6-i)*day),key=date.toLocaleDateString("en-CA");return {date:key,count:sorted.filter(e=>e.dayKey===key).length};});
+    const pulse=sorted.filter(e=>e.timestampMs>=cut24),comeback=scored.filter(v=>v.gap!==null&&v.gap>=14*day&&v.last>=cut7).sort((a,b)=>(b.gap??0)-(a.gap??0)).slice(0,5);
+    return {latest,scored:scored.slice(0,10),goat:[...rows].sort((a,b)=>b.all-a.all).slice(0,5),comeback,daily,pulse,last:pulse[pulse.length-1]??sorted[sorted.length-1]!,maxScore:Math.max(1,...scored.map(x=>x.score))};
+  },[events]);
+  if(!model)return <section className="page-panel"><p className="empty-state">No timestamped music events in this range.</p></section>;
+  return <section className="page-panel forecast-page">
+    <div className="forecast-hero"><div><div className="card-kicker">SIGNAL LAB / NEXT 7 DAYS</div><h2>Your next <em>earworm.</em></h2><p>A momentum-based forecast from your imported history. It ranks candidates, not certainties.</p></div><div className="forecast-stamp"><Zap size={18}/><strong>WEEK AHEAD</strong><small>Snapshot · {new Date(model.latest).toLocaleDateString()}</small></div></div>
+    <div className="forecast-grid">
+      <article className="forecast-card pulse-card"><div className="card-kicker">LATEST 24H / HELD OUT OF SCORE</div><div className="pulse-number">{formatNumber(model.pulse.length)}</div><strong>Recorded music events</strong><p>Most recent activity: <b>{model.last.track}</b>{model.last.artist?" · "+model.last.artist:""}.</p></article>
+      <article className="forecast-card"><div className="card-kicker">RECENT RHYTHM / LAST 7 DAYS</div><div className="daily-spark">{model.daily.map(d=><div key={d.date} title={d.date+" · "+d.count+" events"}><i style={{height:Math.max(3,d.count/Math.max(1,...model.daily.map(x=>x.count))*100)+"%"}}/><small>{new Date(d.date+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"})}</small></div>)}</div><p>Daily event volume relative to the newest timestamp in this imported history.</p></article>
+    </div>
+    <article className="analysis-card wide-card forecast-ranking"><SectionTitle index="F1" eyebrow="MOMENTUM MODEL" title="Top 10 likely next go-to tracks" detail="Score blends 7-, 30- and 90-day event counts with a smaller lifetime-history prior. Latest 24 hours are held out to reduce current-session bias."/>
+      {model.scored.map((v,i)=><div className="forecast-track" key={canonicalTrackKey(v.track)}><span className="forecast-rank">{String(i+1).padStart(2,"0")}</span><div className="forecast-track-main"><strong>{trackHref(v.track)?<a href={trackHref(v.track)!} target="_blank" rel="noreferrer">{v.track.track} <ExternalLink size={11}/></a>:v.track.track}</strong><small>{v.track.artist??"Artist unresolved"} · {v.d7} events / 7d · {v.d30} / 30d</small><div className="forecast-meter"><i style={{width:(v.score/model.maxScore*100)+"%"}}/></div></div><b className="forecast-score">{v.score.toFixed(0)}</b></div>)}
+    </article>
+    <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="F2" eyebrow="COMEBACK WATCH" title="The return arc" detail="Tracks heard again after at least a 14-day gap, with the latest return in the last seven days."/>
+      {model.comeback.length?model.comeback.map(v=><div className="rank-row" key={canonicalTrackKey(v.track)}><span>{v.track.track}<small className="subrank">{v.track.artist??"Artist unresolved"}</small></span><strong>{gapLabel(v.gap??0)} gap</strong></div>):<p className="empty-state">No qualifying comeback in this selected history window.</p>}
+    </article><article className="analysis-card"><SectionTitle index="F3" eyebrow="THE GOAT TABLE" title="Lifetime repeat royalty" detail="Ranked by total recorded events in the selected history. Your history, not a quality judgement."/>
+      {model.goat.map((v,i)=><div className="rank-row" key={canonicalTrackKey(v.track)}><span>{i===0?"♛ ":""}{v.track.track}<small className="subrank">{v.track.artist??"Artist unresolved"}</small></span><strong>{v.all} events</strong></div>)}
+    </article></div>
+    <p className="metric-footnote">Forecast score is a relative momentum index, not a calibrated probability. Windows are anchored to the latest timestamp in the selected imported data, not today's clock. No completion, duration, skip, mood or audio-feature labels are present.</p>
+  </section>;
+}
+
 function ArtistsPage({ artists, events, onSelect }: { artists: readonly ArtistProfile[]; events: readonly MusicEvent[]; onSelect: (name:string)=>void }) {
   const ranked=artists.map(a=>{const own=events.filter(e=>e.artist===a.name);const counts=new Map<string,{title:string;count:number}>();for(const e of own){const k=e.videoId??e.track;const old=counts.get(k);counts.set(k,{title:e.track,count:(old?.count??0)+1});}const top=[...counts.values()].sort((x,y)=>y.count-x.count)[0];return {name:a.name,events:own.length,songs:counts.size,top};}).filter(a=>a.events>0).sort((a,b)=>b.songs-a.songs||b.events-a.events);
   const single=ranked.slice().sort((a,b)=>(b.top?.count??0)-(a.top?.count??0));
