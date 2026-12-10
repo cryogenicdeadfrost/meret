@@ -1,138 +1,250 @@
-import { Activity, Clock3, Music2, Video } from "lucide-react";
-import { useState } from "react";
+import { Activity, ArrowLeft, ArrowUpRight, Clock3, Disc3, ExternalLink, Flame, Layers3, Music2, Radio, Sparkles, Users, Video } from "lucide-react";
+import { useMemo, useState } from "react";
 import { ImportPanel } from "../components/ImportPanel";
-import type { ImportSummary, TrackReturn } from "../types/analysis";
+import type { ArtistProfile, ArtistTrack, ImportSummary, MusicEvent, MusicAnalysis, RecentTrack, TrackPair } from "../types/analysis";
 
-function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return <article className="metric"><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;
-}
+type Range = "all" | "90d" | "7d";
+type Page = "overview" | "artists" | "patterns" | "playlists" | "data";
 
-function formatGap(ms: number): string {
+const number = (value: number) => new Intl.NumberFormat().format(value);
+const short = (value: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(value);
+const dateLabel = (value: string) => new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const gapLabel = (ms: number) => {
   const hours = ms / 3_600_000;
   if (hours < 48) return `${hours.toFixed(1)} hours`;
   const days = hours / 24;
-  if (days < 60) return `${days.toFixed(1)} days`;
-  return `${(days / 30.4375).toFixed(1)} months`;
+  if (days < 45) return `${days.toFixed(1)} days`;
+  const months = days / 30.4375;
+  if (months < 24) return `${months.toFixed(1)} months`;
+  return `${(days / 365.2425).toFixed(1)} years`;
+};
+const trackHref = (item: RecentTrack | ArtistTrack) => item.url ?? (item.videoId ? `https://music.youtube.com/watch?v=${encodeURIComponent(item.videoId)}` : null);
+
+function Metric({ label, value, detail, icon: Icon }: { label: string; value: string; detail: string; icon: typeof Music2 }) {
+  return <article className="metric"><div className="metric-label"><span>{label}</span><Icon size={15}/></div><strong>{value}</strong><small>{detail}</small></article>;
 }
 
-function formatDate(value: string): string {
-  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+function SectionTitle({ index, eyebrow, title, detail }: { index: string; eyebrow: string; title: string; detail?: string }) {
+  return <div className="section-title"><div className="card-kicker">{index} / {eyebrow}</div><h3>{title}</h3>{detail && <p>{detail}</p>}</div>;
 }
 
-function ReturnGraph({ items }: { items: readonly TrackReturn[] }) {
-  const max = Math.max(1, ...items.map((item) => item.gapMs));
-  if (!items.length) return <p className="empty-state">No repeated track IDs yet. A return interval needs at least two observations of the same track.</p>;
-  return <div className="return-graph">
-    {items.slice(0, 8).map((item) => (
-      <div className="return-item" key={`${item.track}-${item.from}-${item.to}`}>
-        <div className="return-heading"><span>{item.track}{item.artist ? ` · ${item.artist}` : ""}</span><strong>{formatGap(item.gapMs)}</strong></div>
-        <div className="return-track"><span style={{ width: `${Math.max(3, (item.gapMs / max) * 100)}%` }} /></div>
-        <div className="return-dates"><span>{formatDate(item.from)}</span><span>return #{item.repeatNumber} · {formatDate(item.to)}</span></div>
-      </div>
-    ))}
+function BarChart({ values, labels, color = "gold", height = 220 }: { values: readonly number[]; labels: readonly string[]; color?: "gold" | "blue"; height?: number }) {
+  const width = 760, left = 44, right = 18, top = 16, bottom = 36;
+  const max = Math.max(1, ...values);
+  const plotH = height - top - bottom, plotW = width - left - right;
+  const step = plotW / Math.max(1, values.length);
+  const ticks = [0, .25, .5, .75, 1];
+  return <div className="chart-frame">
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Bar chart with labelled axes and grid lines">
+      {ticks.map((tick) => <g key={tick}><line x1={left} x2={width-right} y1={top+plotH*(1-tick)} y2={top+plotH*(1-tick)} className="chart-grid"/><text x={left-9} y={top+plotH*(1-tick)+4} textAnchor="end" className="chart-axis">{Math.round(max*tick)}</text></g>)}
+      {values.map((value, i) => {
+        const barW = Math.max(2, step * .72), x = left + i*step + (step-barW)/2, barH = (value/max)*plotH;
+        return <g key={labels[i] ?? i}><rect x={x} y={top+plotH-barH} width={barW} height={barH} rx="2" className={color === "gold" ? "chart-bar-gold" : "chart-bar-blue"}><title>{labels[i]}: {value} events</title></rect>{(values.length <= 12 || i % 3 === 0) && <text x={x+barW/2} y={height-12} textAnchor="middle" className="chart-axis">{labels[i]}</text>}</g>;
+      })}
+      <text x="12" y="12" className="chart-axis">EVENTS</text>
+    </svg>
+    <div className="chart-legend"><span><i className={color === "gold" ? "legend-gold" : "legend-blue"}/> Recorded events</span><span>Scale: 0–{number(max)}</span></div>
   </div>;
 }
 
-function MusicDashboard({ summary }: { summary: ImportSummary }) {
-  const music = summary.music;
-  const maxDay = Math.max(1, ...music.dailyActivity.map((day) => day.count));
+function Heatmap({ values }: { values: readonly (readonly number[])[] }) {
+  const max = Math.max(1, ...values.flat());
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return <div className="heatmap-wrap"><div className="heatmap-hours"><span>DAY / HOUR</span>{Array.from({ length: 24 }, (_, i) => <span key={i}>{i % 3 === 0 ? String(i).padStart(2, "0") : ""}</span>)}</div>
+    {values.map((row, day) => <div className="heatmap-row" key={days[day]}><span className="heatmap-day">{days[day]}</span>{row.map((count, hour) => <span key={hour} className="heat-cell" title={`${days[day]} ${String(hour).padStart(2,"0")}:00 · ${count} events`} style={{ opacity: count ? .18 + .82 * count/max : .045 }} />)}</div>)}
+    <div className="heatmap-scale"><span>Less activity</span><i/><span>More activity</span></div>
+  </div>;
+}
+
+function MiniBars({ values }: { values: readonly number[] }) {
+  const max = Math.max(1, ...values);
+  return <div className="mini-bars">{values.map((value, i) => <span key={i} title={`${String(i).padStart(2,"0")}:00 · ${value} events`} style={{ height: `${Math.max(3, value/max*100)}%` }} />)}</div>;
+}
+
+function rankTrack(track: ArtistTrack) {
+  const href = trackHref(track);
+  return <div className="rank-row track-rank" key={track.key}><span>{href ? <a href={href} target="_blank" rel="noreferrer">{track.title}<ExternalLink size={10}/></a> : track.title}</span><strong>{number(track.count)}×</strong></div>;
+}
+
+function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; events: readonly MusicEvent[]; onBack: () => void }) {
+  const own = events.filter((event) => event.artist === artist.name);
+  const counts = new Map<string, { track: ArtistTrack; count: number }>();
+  for (const event of own) {
+    const key = event.videoId ?? event.track.toLowerCase();
+    const previous = counts.get(key);
+    counts.set(key, { track: { key, title: event.track, videoId: event.videoId, url: event.url, count: 0, firstHeard: event.timestamp, lastHeard: event.timestamp }, count: (previous?.count ?? 0) + 1 });
+  }
+  const tracks = [...counts.values()].map((item) => ({ ...item.track, count: item.count })).sort((a,b) => b.count-a.count || a.title.localeCompare(b.title));
+  const hourly = Array.from({ length: 24 }, (_, hour) => own.filter((event) => event.hour === hour).length);
+  return <section className="page-panel">
+    <button className="back-button" onClick={onBack}><ArrowLeft size={15}/> ALL ARTISTS</button>
+    <div className="artist-hero"><div><div className="eyebrow">ARTIST FREQUENCY PROFILE</div><h2>{artist.name}<em>.</em></h2><p>{number(own.length)} recorded events · {number(tracks.length)} distinct track IDs in selected range</p></div><div className="artist-stat"><strong>{tracks[0]?.count ?? 0}×</strong><span>most-played track</span></div></div>
+    <div className="metrics-grid three"><Metric label="TRACKS HEARD" value={number(tracks.length)} detail="Distinct track identities" icon={Disc3}/><Metric label="MUSIC EVENTS" value={number(own.length)} detail="Recorded history entries" icon={Activity}/><Metric label="TOP TRACK" value={tracks[0]?.title ?? "—"} detail={tracks[0] ? `${tracks[0].count} recorded events` : "No events in range"} icon={Flame}/></div>
+    <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="A1" eyebrow="CATALOGUE" title="Every track, ranked by frequency"/>{tracks.length ? tracks.map(rankTrack) : <p className="empty-state">No tracks for this artist in the selected period.</p>}</article>
+      <article className="analysis-card"><SectionTitle index="A2" eyebrow="WHEN YOU RETURN" title="Hourly listening profile"/><BarChart values={hourly} labels={hourly.map((_,i)=>String(i).padStart(2,"0"))} color="blue"/><p className="metric-footnote">Hour labels use the device's local timezone. Counts are history events, not minutes played.</p></article></div>
+  </section>;
+}
+
+function derivePairs(events: readonly MusicEvent[]): { transitions: TrackPair[]; playlists: TrackPair[] } {
+  const transitionMap = new Map<string, { a: MusicEvent; b: MusicEvent; gaps: number[]; sameHour: number }>();
+  const coMap = new Map<string, { a: MusicEvent; b: MusicEvent; gaps: number[]; sameHour: number }>();
+  const add = (map: typeof transitionMap, a: MusicEvent, b: MusicEvent) => {
+    const ka = a.videoId ?? a.track, kb = b.videoId ?? b.track, key = `${ka}→${kb}`;
+    const item = map.get(key) ?? { a, b, gaps: [], sameHour: 0 };
+    item.gaps.push(b.timestampMs-a.timestampMs); if(a.hour===b.hour)item.sameHour++; map.set(key,item);
+  };
+  for(let i=1;i<events.length;i++){const a=events[i-1],b=events[i];if(a&&b&&a.dayKey===b.dayKey&&b.timestampMs-a.timestampMs>=0&&b.timestampMs-a.timestampMs<=90*60_000)add(transitionMap,a,b);}
+  let start=0;
+  while(start<events.length){
+    const first=events[start]; if(!first){start++;continue;}
+    let end=start+1;
+    while(end<events.length){const a=events[end-1],b=events[end];if(!a||!b||a.dayKey!==b.dayKey||b.timestampMs-a.timestampMs>90*60_000)break;end++;}
+    const unique=new Map<string,MusicEvent>(); for(const e of events.slice(start,end))unique.set(e.videoId??e.track,e);
+    const group=[...unique.values()].slice(0,18);
+    for(let i=0;i<group.length;i++)for(let j=i+1;j<group.length;j++){const a=group[i],b=group[j];if(a&&b)add(coMap,a,b);}
+    start=end;
+  }
+  const convert=(item:{a:MusicEvent;b:MusicEvent;gaps:number[];sameHour:number}):TrackPair=>({first:item.a,second:item.b,count:item.gaps.length,medianGapMs:[...item.gaps].sort((a,b)=>a-b)[Math.floor(item.gaps.length/2)]??0,sameHourCount:item.sameHour});
+  return {transitions:[...transitionMap.values()].map(convert).sort((a,b)=>b.count-a.count).slice(0,50),playlists:[...coMap.values()].map(convert).sort((a,b)=>b.count-a.count).slice(0,60)};
+}
+
+function clusterDays(events: readonly MusicEvent[]) {
+  const byDay=new Map<string,number[]>();
+  for(const e of events){const v=byDay.get(e.dayKey)??Array.from({length:24},()=>0);v[e.hour]=(v[e.hour]??0)+1;byDay.set(e.dayKey,v);}
+  const days=[...byDay.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([date,v])=>({date,v,total:v.reduce((a,b)=>a+b,0),x:v.map(n=>n/(v.reduce((a,b)=>a+b,0)||1))}));
+  if(days.length<3)return [];
+  const centers=[0,Math.floor((days.length-1)/2),days.length-1].map(i=>[...(days[i]?.x??[])]);
+  const assignment=days.map(()=>0);
+  for(let n=0;n<16;n++){days.forEach((d,i)=>{let best=0,dist=Infinity;centers.forEach((c,k)=>{const x=d.x.reduce((s,v,h)=>s+(v-(c[h]??0))**2,0);if(x<dist){dist=x;best=k;}});assignment[i]=best;});for(let k=0;k<3;k++){const members=days.filter((_,i)=>assignment[i]===k);if(members.length)centers[k]=Array.from({length:24},(_,h)=>members.reduce((s,d)=>s+(d.x[h]??0),0)/members.length);}}
+  return centers.map((c,id)=>{const members=days.filter((_,i)=>assignment[i]===id);const peak=c.indexOf(Math.max(...c));return {id,days:members.length,events:members.reduce((s,d)=>s+d.total,0),peak,profile:c,label:peak<6?"Overnight":peak<12?"Morning":peak<17?"Afternoon":peak<22?"Evening":"Late night"};}).filter(x=>x.days).sort((a,b)=>b.days-a.days);
+}
+
+function pearson(x:number[],y:number[]) {
+  if(x.length<2)return null;const mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length;let n=0,xx=0,yy=0;
+  for(let i=0;i<x.length;i++){const dx=(x[i]??0)-mx,dy=(y[i]??0)-my;n+=dx*dy;xx+=dx*dx;yy+=dy*dy;}
+  return xx&&yy?n/Math.sqrt(xx*yy):null;
+}
+
+function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
+  const pairs=useMemo(()=>derivePairs(events),[events]);
+  const hours=Array.from({length:24},(_,h)=>events.filter(e=>e.hour===h).length);
+  const days=new Map<string,MusicEvent[]>();for(const e of events){const a=days.get(e.dayKey)??[];a.push(e);days.set(e.dayKey,a);}
+  const daily=[...days.values()];
+  const corr=pearson(daily.map(x=>x.length),daily.map(x=>new Set(x.map(e=>e.videoId??e.track)).size));
+  const clusters=useMemo(()=>clusterDays(events),[events]);
   return <>
     <div className="metrics-grid">
-      <Metric label="MUSIC EVENTS" value={music.events.toLocaleString()} detail="YouTube Music history records" />
-      <Metric label="UNIQUE TRACKS" value={music.uniqueTracks.toLocaleString()} detail="Distinct track identities" />
-      <Metric label="RETURN RATE" value={`${(music.repeatRate * 100).toFixed(1)}%`} detail="Events on tracks heard more than once" />
-      <Metric label="MEDIAN RETURN" value={music.medianReturnGapMs === null ? "—" : formatGap(music.medianReturnGapMs)} detail="Between consecutive appearances" />
+      <Metric label="MUSIC EVENTS" value={number(events.length)} detail="Recorded YouTube Music entries" icon={Music2}/>
+      <Metric label="TRACK IDENTITIES" value={number(new Set(events.map(e=>e.videoId??e.track)).size)} detail="Distinct video IDs / title fallbacks" icon={Disc3}/>
+      <Metric label="ARTISTS" value={number(new Set(events.map(e=>e.artist).filter(Boolean)).size)} detail="Explicit Topic-channel metadata" icon={Users}/>
+      <Metric label="RETURN RATE" value={`${events.length?(events.filter(e=>events.some(other=>(other.videoId??other.track)===(e.videoId??e.track)&&other.timestampMs!==e.timestampMs)).length/events.length*100).toFixed(1):"0.0"}%`} detail="Events on tracks with another appearance" icon={RepeatIcon}/>
     </div>
     <div className="analysis-grid">
-      <article className="analysis-card">
-        <div className="card-kicker">01 / ARTIST SIGNALS</div><h3>Artists, not uploaders</h3>
-        {music.topArtists.length ? music.topArtists.slice(0, 8).map((item) => <div className="rank-row" key={item.name}><span>{item.name}</span><strong>{item.count.toLocaleString()}</strong></div>) : <p className="empty-state">No official “Artist - Topic” channel signals found in this selection.</p>}
-        <p className="metric-footnote">Artist ranking uses YouTube Music records whose channel is explicitly marked “- Topic”. Other channel names are not silently promoted to artists.</p>
+      <article className="analysis-card"><SectionTitle index="01" eyebrow="ARTIST DEPTH" title="Artists with the widest catalogue" detail="Ranked by distinct track identities, not raw event count."/>
+        {music.artists.filter(a=>events.some(e=>e.artist===a.name)).sort((a,b)=>new Set(events.filter(e=>e.artist===b.name).map(e=>e.videoId??e.track)).size-new Set(events.filter(e=>e.artist===a.name).map(e=>e.videoId??e.track)).size).slice(0,8).map((a)=>{const n=new Set(events.filter(e=>e.artist===a.name).map(e=>e.videoId??e.track)).size;return <div className="rank-row" key={a.name}><span>{a.name}</span><strong>{n} tracks</strong></div>;})}
       </article>
-      <article className="analysis-card">
-        <div className="card-kicker">02 / RETURNING HITS</div><h3>Tracks that came back</h3>
-        {music.returningHits.length ? music.returningHits.slice(0, 8).map((item) => <div className="rank-row" key={item.name}><span>{item.name}</span><strong>{item.count}×</strong></div>) : <p className="empty-state">No repeated track IDs found yet.</p>}
-        <p className="metric-footnote">Repeated observations are retained. Tracks are matched by YouTube video ID where available.</p>
+      <article className="analysis-card"><SectionTitle index="02" eyebrow="ONE-TRACK OBSESSION" title="Artist with the most replayed single track" detail="The strongest single-song repeat count inside each artist's catalogue."/>
+        {music.artists.map(a=>{const counts=new Map<string,{title:string;count:number}>();for(const e of events.filter(x=>x.artist===a.name)){const k=e.videoId??e.track;const old=counts.get(k);counts.set(k,{title:e.track,count:(old?.count??0)+1});}const best=[...counts.values()].sort((x,y)=>y.count-x.count)[0];return best?{name:a.name,...best}:null;}).filter((x):x is {name:string;title:string;count:number}=>Boolean(x)).sort((a,b)=>b.count-a.count).slice(0,8).map(a=><div className="rank-row" key={a.name}><span>{a.name}<small className="subrank">{a.title}</small></span><strong>{a.count}×</strong></div>)}
       </article>
     </div>
-    <article className="analysis-card full-card">
-      <div className="card-kicker">03 / THE LONG WAY BACK</div><h3>Longest gaps between returns</h3>
-      <p className="section-intro">Each bar is the elapsed time between consecutive appearances of the same track. Longer bars mean a longer absence before it returned.</p>
-      <ReturnGraph items={music.longestReturns} />
+    <article className="analysis-card wide-card"><SectionTitle index="03" eyebrow="CIRCADIAN FINGERPRINT" title="When music enters the day" detail="Hourly event counts in your device's local timezone. Hover bars for exact counts."/><BarChart values={hours} labels={hours.map((_,i)=>String(i).padStart(2,"0"))}/></article>
+    <article className="analysis-card wide-card"><SectionTitle index="04" eyebrow="WEEKDAY × HOUR" title="Your listening heatmap" detail="A brighter cell means more history events at that weekday and hour."/><Heatmap values={Array.from({length:7},(_,day)=>Array.from({length:24},(_,hour)=>events.filter(e=>e.weekday===day&&e.hour===hour).length))}/></article>
+    <div className="analysis-grid">
+      <article className="analysis-card"><SectionTitle index="05" eyebrow="REPEATING ORDER" title="Tracks that follow each other" detail="Adjacent recorded events on the same local date, no more than 90 minutes apart."/>
+        {pairs.transitions.slice(0,10).map((p,i)=><div className="pattern-row" key={i}><span>{p.first.track}</span><b>→</b><span>{p.second.track}</span><strong>{p.count}×</strong></div>)}
+      </article>
+      <article className="analysis-card"><SectionTitle index="06" eyebrow="PATTERN CLUSTERS" title="Three recurring day shapes" detail="K-means over 24-hour event-share vectors. Clusters describe timing, not genre or taste."/>
+        {clusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {number(c.events)} events · peak {String(c.peak).padStart(2,"0")}:00</small></div><MiniBars values={c.profile}/></div>)}
+        {!clusters.length&&<p className="empty-state">At least three distinct dates are needed for clustering.</p>}
+      </article>
+    </div>
+    <article className="analysis-card wide-card"><SectionTitle index="07" eyebrow="CORRELATION, NOT CAUSATION" title="Track variety vs event volume" detail="Pearson correlation between daily event count and distinct track identities per day."/>
+      <div className="correlation-readout"><strong>{corr===null?"—":corr.toFixed(3)}</strong><span>{corr===null?"Not enough variation":Math.abs(corr)>=.7?"Strong linear association":Math.abs(corr)>=.35?"Moderate linear association":"Weak linear association"}</span></div>
+      <p className="metric-footnote">This measures association only. Takeout contains event timestamps but no reliable play duration, completion, pause, or attention signal. It cannot establish that time of day causes a listening choice, or estimate hours heard.</p>
     </article>
-    <div className="analysis-grid">
-      <article className="analysis-card">
-        <div className="card-kicker">04 / MOST RECENT</div><h3>Last heard</h3>
-        {music.lastHeard ? <div className="last-heard"><Music2 size={20}/><div><strong>{music.lastHeard.track}</strong><span>{music.lastHeard.artist ?? "Artist metadata unavailable"}</span><small>{formatDate(music.lastHeard.timestamp)}</small></div></div> : <p className="empty-state">No timestamped music events.</p>}
-        <div className="card-kicker sequence-kicker">RECENT SEQUENCE</div>
-        <ol className="sequence-list">{music.recentSequence.slice(-10).reverse().map((item, index) => <li key={`${item.timestamp}-${index}`}><span>{item.track}</span><small>{item.artist ?? formatDate(item.timestamp)}</small></li>)}</ol>
-      </article>
-      <article className="analysis-card">
-        <div className="card-kicker">05 / MUSIC OVER TIME · UTC</div><h3>Listening activity</h3>
-        <div className="activity-chart" role="img" aria-label="Daily YouTube Music event counts">
-          {music.dailyActivity.slice(-120).map((day) => <div className="activity-column" key={day.date} title={`${day.date}: ${day.count} events`}><span style={{ height: `${Math.max(3, (day.count / maxDay) * 100)}%` }} /></div>)}
-        </div>
-        <div className="timeline-labels"><span>{music.dailyActivity[0]?.date ?? "No timestamp"}</span><span>{music.dailyActivity.at(-1)?.date ?? ""}</span></div>
-        <p className="metric-footnote">{music.uniqueTopicArtists} Topic-channel artist signals · {music.nonTopicChannelEvents.toLocaleString()} music events came from other channel types.</p>
-      </article>
-    </div>
-    <div className="diagnostics"><span><strong>{summary.diagnostics.missingTimestamp}</strong> missing timestamps</span><span><strong>{summary.diagnostics.missingTitle}</strong> missing titles</span><span><strong>{summary.diagnostics.excludedCommunityPosts}</strong> community posts excluded</span></div>
   </>;
+}
+
+function RepeatIcon({ size=15 }: { size?: number }) { return <Radio size={size}/>; }
+
+function ArtistsPage({ artists, events, onSelect }: { artists: readonly ArtistProfile[]; events: readonly MusicEvent[]; onSelect: (name:string)=>void }) {
+  const ranked=artists.map(a=>{const own=events.filter(e=>e.artist===a.name);const counts=new Map<string,{title:string;count:number}>();for(const e of own){const k=e.videoId??e.track;const old=counts.get(k);counts.set(k,{title:e.track,count:(old?.count??0)+1});}const top=[...counts.values()].sort((x,y)=>y.count-x.count)[0];return {name:a.name,events:own.length,songs:counts.size,top};}).filter(a=>a.events>0).sort((a,b)=>b.songs-a.songs||b.events-a.events);
+  const single=ranked.slice().sort((a,b)=>(b.top?.count??0)-(a.top?.count??0));
+  return <section className="page-panel"><SectionTitle index="ARTIST INDEX" eyebrow="CLICK THROUGH" title="Every identified artist" detail="Artist identity comes from explicit YouTube Music Topic channels. Select any row to inspect their catalogue and hourly fingerprint."/>
+    <div className="metrics-grid three"><Metric label="ARTISTS IN RANGE" value={number(ranked.length)} detail="Distinct Topic channel identities" icon={Users}/><Metric label="MOST SONGS" value={ranked[0]?.name??"—"} detail={ranked[0]?`${ranked[0].songs} distinct tracks`:"No artist data"} icon={Disc3}/><Metric label="MOST REPLAYED TRACK" value={single[0]?.top?.title??"—"} detail={single[0]?`${single[0].name} · ${single[0].top?.count} events`:"No artist data"} icon={Flame}/></div>
+    <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="A" eyebrow="CATALOGUE BREADTH" title="Most distinct songs"/>{ranked.map((a,i)=><button className="artist-row" key={a.name} onClick={()=>onSelect(a.name)}><span className="artist-rank">{String(i+1).padStart(2,"0")}</span><span className="artist-name">{a.name}<small>{number(a.events)} events</small></span><strong>{a.songs} songs</strong><ArrowUpRight size={14}/></button>)}</article>
+      <article className="analysis-card"><SectionTitle index="B" eyebrow="REPLAY INTENSITY" title="Most replayed single song per artist"/>{single.map((a,i)=><button className="artist-row" key={a.name} onClick={()=>onSelect(a.name)}><span className="artist-rank">{String(i+1).padStart(2,"0")}</span><span className="artist-name">{a.name}<small>{a.top?.title??"No track data"}</small></span><strong>{a.top?.count??0}×</strong><ArrowUpRight size={14}/></button>)}</article></div>
+  </section>;
+}
+
+function PatternsPage({ events }: { events: readonly MusicEvent[] }) {
+  const pairs=useMemo(()=>derivePairs(events),[events]);
+  const clusters=useMemo(()=>clusterDays(events),[events]);
+  const byDay=new Map<string,MusicEvent[]>();for(const e of events){const a=byDay.get(e.dayKey)??[];a.push(e);byDay.set(e.dayKey,a);}
+  const daily=[...byDay.values()];
+  const corr=pearson(daily.map(x=>x.length),daily.map(x=>new Set(x.map(e=>e.videoId??e.track)).size));
+  return <section className="page-panel"><SectionTitle index="SEQUENCE LAB" eyebrow="TEMPORAL STRUCTURE" title="How one track leads to another" detail="The source is an event log, so these are recorded transitions and co-occurrences, not proof of uninterrupted playback."/>
+    <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="P1" eyebrow="ORDERED TRANSITIONS" title="A → B, in that order"/>{pairs.transitions.map((p,i)=><div className="transition-card" key={i}><div><strong>{p.first.track}</strong><span>{p.second.track}</span></div><div className="transition-meta"><b>{p.count}×</b><small>median gap {gapLabel(p.medianGapMs)}</small></div></div>)}</article>
+      <article className="analysis-card"><SectionTitle index="P2" eyebrow="UNSUPERVISED" title="Recurring day profiles"/>{clusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {c.events} events</small></div><MiniBars values={c.profile}/></div>)}
+        <p className="metric-footnote">K-means uses 24 hourly proportions per day, K=3 and deterministic initialization. No genre, mood, audio features or external metadata are fabricated.</p></article></div>
+    <article className="analysis-card wide-card"><SectionTitle index="P3" eyebrow="STATISTICAL ASSOCIATION" title="Daily volume vs track variety"/><div className="correlation-readout"><strong>{corr===null?"—":corr.toFixed(3)}</strong><span>Pearson r</span></div><p className="metric-footnote">No causal conclusion. No duration field exists in this Takeout export, so duration-based correlation and listening-hour estimates are unavailable.</p></article>
+  </section>;
+}
+
+function PlaylistsPage({ events }: { events: readonly MusicEvent[] }) {
+  const pairs=useMemo(()=>derivePairs(events).playlists,[events]);
+  return <section className="page-panel"><SectionTitle index="SESSION MIXTAPE" eyebrow="DATA-DERIVED PLAYLISTS" title="Tracks that repeatedly share a session" detail="Pairs are built from distinct tracks observed within the same session, where consecutive events are no more than 90 minutes apart. Each pair is a compact, evidence-backed playlist seed."/>
+    <div className="playlist-note"><Sparkles size={16}/><span>Not an album detector. The export has no album IDs, genre tags or audio embeddings. These groupings mean temporal co-occurrence, not confirmed album/theme similarity.</span></div>
+    <div className="playlist-grid">{pairs.map((pair,i)=><article className="playlist-card" key={i}><div className="playlist-number">SESSION PAIR / {String(i+1).padStart(2,"0")}</div><div className="playlist-track"><span className="playlist-index">01</span><div><strong>{pair.first.track}</strong><small>{pair.first.artist??"Artist unavailable"}</small></div>{trackHref(pair.first)&&<a href={trackHref(pair.first)!} target="_blank" rel="noreferrer" aria-label="Open first track"><ExternalLink size={13}/></a>}</div><div className="playlist-track"><span className="playlist-index">02</span><div><strong>{pair.second.track}</strong><small>{pair.second.artist??"Artist unavailable"}</small></div>{trackHref(pair.second)&&<a href={trackHref(pair.second)!} target="_blank" rel="noreferrer" aria-label="Open second track"><ExternalLink size={13}/></a>}</div><div className="playlist-footer"><strong>{pair.count} shared sessions</strong><span>median separation {gapLabel(pair.medianGapMs)}</span></div></article>)}</div>
+    {!pairs.length&&<p className="empty-state">No repeated session pair found in this time range.</p>}
+  </section>;
+}
+
+function DataPage({ events }: { events: readonly MusicEvent[] }) {
+  const [limit,setLimit]=useState(50);
+  return <section className="page-panel"><SectionTitle index="EVENT LEDGER" eyebrow="TRANSPARENT DATA" title="The records behind the charts" detail="Normalized music events, sorted newest first. Each row links to the original YouTube Music item when a video ID exists."/>
+    <div className="data-summary"><strong>{number(events.length)}</strong><span>timestamped events in selected range</span></div>
+    <div className="table-scroll"><table className="event-table"><thead><tr><th>TIME</th><th>TRACK</th><th>ARTIST SIGNAL</th><th>ID</th><th>OPEN</th></tr></thead><tbody>{[...events].reverse().slice(0,limit).map((e,i)=><tr key={`${e.timestamp}-${i}`}><td>{dateLabel(e.timestamp)}</td><td>{e.track}</td><td>{e.artist??"Unresolved"}</td><td><code>{e.videoId??"—"}</code></td><td>{trackHref(e)?<a href={trackHref(e)!} target="_blank" rel="noreferrer"><ExternalLink size={13}/></a>:"—"}</td></tr>)}</tbody></table></div>
+    {events.length>limit&&<button className="load-more" onClick={()=>setLimit(n=>n+100)}>LOAD 100 MORE · {number(events.length-limit)} REMAINING</button>}
+  </section>;
+}
+
+function MusicDashboard({ summary, fileName }: { summary: ImportSummary; fileName: string }) {
+  const [range,setRange]=useState<Range>("all");
+  const [page,setPage]=useState<Page>("overview");
+  const [selectedArtist,setSelectedArtist]=useState<string|null>(null);
+  const timeline=summary.music.timeline;
+  const end=timeline[timeline.length-1]?.timestampMs??0;
+  const cutoff=range==="7d"?end-7*86400_000:range==="90d"?end-90*86400_000:Number.NEGATIVE_INFINITY;
+  const events=useMemo(()=>timeline.filter(e=>e.timestampMs>=cutoff),[timeline,cutoff]);
+  const selected=selectedArtist?summary.music.artists.find(a=>a.name===selectedArtist):undefined;
+  const rangeLabel=range==="all"?"FULL HISTORY":range==="90d"?"LAST 90 DAYS":"LAST 7 DAYS";
+  const nav: {id:Page;label:string;icon:typeof Music2}[]=[{id:"overview",label:"Overview",icon:Activity},{id:"artists",label:"Artists",icon:Users},{id:"patterns",label:"Patterns",icon:Layers3},{id:"playlists",label:"Session playlists",icon:Disc3},{id:"data",label:"Raw events",icon:Radio}];
+  return <section className="dashboard">
+    <div className="dashboard-heading"><div><div className="eyebrow"><span className="eyebrow-line"/> HISTORY ANALYSED / {rangeLabel}</div><h2>Your music,<br/><em>under the microscope.</em></h2></div><p className="file-label">{fileName} · {number(summary.totalRecords)} source records</p></div>
+    <div className="dashboard-controls"><div className="dataset-tabs" role="tablist" aria-label="Analysis section">{nav.map(item=>{const Icon=item.icon;return <button key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setSelectedArtist(null);}}><Icon size={14}/>{item.label}</button>;})}</div><div className="range-switch" aria-label="Analysis date range">{(["all","90d","7d"] as const).map(v=><button key={v} className={range===v?"active":""} onClick={()=>{setRange(v);setSelectedArtist(null);}}>{v==="all"?"All time":v==="90d"?"90 days":"7 days"}</button>)}</div></div>
+    {selected&&page==="artists"?<ArtistDetail artist={selected} events={events} onBack={()=>setSelectedArtist(null)}/>:page==="overview"?<Overview events={events} music={summary.music}/>:page==="artists"?<ArtistsPage artists={summary.music.artists} events={events} onSelect={setSelectedArtist}/>:page==="patterns"?<PatternsPage events={events}/>:page==="playlists"?<PlaylistsPage events={events}/>:<DataPage events={events}/>}
+    <div className="diagnostics"><span><strong>{number(summary.diagnostics.missingTimestamp)}</strong> missing timestamps</span><span><strong>{number(summary.diagnostics.missingTitle)}</strong> missing titles</span><span><strong>{number(summary.diagnostics.excludedCommunityPosts)}</strong> community posts excluded</span><span>Time zone: device local</span></div>
+    <p className="caveat"><Activity size={13}/> Takeout records events, not verified full plays. No listening minutes or causal claims are inferred. All song links open YouTube Music.</p>
+  </section>;
 }
 
 function YoutubeDashboard({ summary }: { summary: ImportSummary }) {
-  const youtube = summary.youtube;
-  const maxDay = Math.max(1, ...youtube.dailyActivity.map((day) => day.count));
-  return <>
-    <div className="metrics-grid">
-      <Metric label="YOUTUBE EVENTS" value={youtube.events.toLocaleString()} detail="Ordinary YouTube watch history" />
-      <Metric label="UNIQUE VIDEOS" value={youtube.uniqueVideos.toLocaleString()} detail="Distinct video IDs" />
-      <Metric label="CHANNELS" value={youtube.uniqueChannels.toLocaleString()} detail="Video uploader channels" />
-      <Metric label="MUSIC EVENTS" value={summary.music.events.toLocaleString()} detail="Kept separate from this view" />
-    </div>
-    <div className="analysis-grid">
-      <article className="analysis-card"><div className="card-kicker">01 / VIDEO CHANNELS</div><h3>Channels you watched</h3>
-        {youtube.topChannels.slice(0, 10).map((item) => <div className="rank-row" key={item.name}><span>{item.name}</span><strong>{item.count.toLocaleString()}</strong></div>)}
-      </article>
-      <article className="analysis-card"><div className="card-kicker">02 / MOST WATCHED TITLES</div><h3>Videos in the history</h3>
-        {youtube.topVideos.slice(0, 10).map((item) => <div className="rank-row" key={item.name}><span>{item.name}</span><strong>{item.count.toLocaleString()}</strong></div>)}
-      </article>
-    </div>
-    <article className="analysis-card full-card"><div className="card-kicker">03 / VIDEO ACTIVITY · UTC</div><h3>Viewing timeline</h3>
-      <div className="activity-chart" role="img" aria-label="Daily YouTube event counts">{youtube.dailyActivity.slice(-120).map((day) => <div className="activity-column" key={day.date} title={`${day.date}: ${day.count} events`}><span style={{ height: `${Math.max(3, (day.count / maxDay) * 100)}%` }} /></div>)}</div>
-      <div className="timeline-labels"><span>{youtube.dailyActivity[0]?.date ?? "No timestamp"}</span><span>{youtube.dailyActivity.at(-1)?.date ?? ""}</span></div>
-    </article>
-    <p className="metric-footnote">These are video uploader channels, not music artists. Shorts and other video views stay in this section.</p>
-  </>;
-}
-
-function Dashboard({ summary, fileName }: { summary: ImportSummary; fileName: string }) {
-  const [view, setView] = useState<"music" | "youtube">("music");
-  return <section className="dashboard" aria-label="Your listening analysis">
-    <div className="dashboard-heading">
-      <div><div className="eyebrow"><span className="eyebrow-line" /> HISTORY ANALYSED</div><h2>The shape of your<br /><em>{view === "music" ? "listening." : "viewing."}</em></h2></div>
-      <p className="file-label">{fileName} · {summary.totalRecords.toLocaleString()} records</p>
-    </div>
-    <div className="dataset-tabs" role="tablist" aria-label="Choose analysis dataset">
-      <button type="button" role="tab" aria-selected={view === "music"} className={view === "music" ? "active" : ""} onClick={() => setView("music")}><Music2 size={15}/> YouTube Music <span>{summary.music.events.toLocaleString()}</span></button>
-      <button type="button" role="tab" aria-selected={view === "youtube"} className={view === "youtube" ? "active" : ""} onClick={() => setView("youtube")}><Video size={15}/> YouTube <span>{summary.youtube.events.toLocaleString()}</span></button>
-    </div>
-    {view === "music" ? <MusicDashboard summary={summary}/> : <YoutubeDashboard summary={summary}/>}
-    <p className="caveat"><Activity size={13}/> A history event does not prove a full play or active attention. No listening duration is inferred.</p>
+  const youtube=summary.youtube, max=Math.max(1,...youtube.dailyActivity.map(x=>x.count));
+  return <section className="dashboard"><div className="dashboard-heading"><div><div className="eyebrow">SEPARATE DATASET</div><h2>Your viewing,<br/><em>kept out of music.</em></h2></div></div>
+    <div className="metrics-grid"><Metric label="YOUTUBE EVENTS" value={number(youtube.events)} detail="Ordinary YouTube history" icon={Video}/><Metric label="UNIQUE VIDEOS" value={number(youtube.uniqueVideos)} detail="Distinct video IDs" icon={Disc3}/><Metric label="CHANNELS" value={number(youtube.uniqueChannels)} detail="Uploaders, not artists" icon={Users}/><Metric label="MUSIC EVENTS" value={number(summary.music.events)} detail="Analysed separately" icon={Music2}/></div>
+    <div className="analysis-grid"><article className="analysis-card"><SectionTitle index="V1" eyebrow="UPLOADERS" title="Most watched channels"/>{youtube.topChannels.slice(0,20).map(x=><div className="rank-row" key={x.name}><span>{x.name}</span><strong>{number(x.count)}</strong></div>)}</article><article className="analysis-card"><SectionTitle index="V2" eyebrow="TITLES" title="Most watched titles"/>{youtube.topVideos.slice(0,20).map(x=><div className="rank-row" key={x.name}><span>{x.name}</span><strong>{number(x.count)}</strong></div>)}</article></div>
+    <article className="analysis-card wide-card"><SectionTitle index="V3" eyebrow="TIMELINE" title="Daily viewing events"/><div className="activity-chart">{youtube.dailyActivity.slice(-120).map(d=><span key={d.date} title={`${d.date} · ${d.count}`} style={{height:`${Math.max(2,d.count/max*100)}%`}}/>)}</div></article>
   </section>;
 }
 
 export function App() {
-  const [analysis, setAnalysis] = useState<{ summary: ImportSummary; name: string } | null>(null);
+  const [analysis,setAnalysis]=useState<{summary:ImportSummary;name:string}|null>(null);
+  const [dataset,setDataset]=useState<"music"|"youtube">("music");
   return <main className="shell">
-    <nav className="topbar"><a className="wordmark" href="/" aria-label="MERET home">MERET<span>✳</span></a><div className="nav-meta"><span className="version-tag">V1.1</span></div></nav>
-    <section className="hero">
-      <div className="eyebrow"><span className="eyebrow-line" /> A PERSONAL MUSIC INTELLIGENCE STUDIO</div>
-      <h1>Your listening.<br /><em>Decoded.</em></h1>
-      <p className="hero-copy">A deeper look at the music that found its way into your days. Statistical rigour underneath. A little wonder on the surface.</p>
-      <ImportPanel onImported={(summary, name) => setAnalysis({ summary, name })}/>
-    </section>
-    {analysis && <Dashboard summary={analysis.summary} fileName={analysis.name}/>}
-    <footer className="footer"><span>MERET / MUSIC HISTORY, ACTUALLY ANALYSED</span><span><Clock3 size={13}/> BUILT AROUND THE DATA, NOT THE VIBES</span></footer>
+    <nav className="topbar"><a className="wordmark" href="/" aria-label="MERET home">MERET<span>✳</span></a><div className="nav-meta"><span className="version-tag">V2 / DEEP CUTS</span></div></nav>
+    <section className="hero"><div className="eyebrow"><span className="eyebrow-line"/> PERSONAL MUSIC INTELLIGENCE</div><h1>Your listening.<br/><em>Decoded in detail.</em></h1><p className="hero-copy">Artist catalogues, replay behaviour, temporal patterns and session-built mixes. Less vanity metrics. More actual forensic listening analysis.</p><ImportPanel onImported={(summary,name)=>setAnalysis({summary,name})}/></section>
+    {analysis&&<><div className="dataset-tabs source-tabs"><button className={dataset==="music"?"active":""} onClick={()=>setDataset("music")}><Music2 size={14}/> YouTube Music <span>{short(analysis.summary.music.events)}</span></button><button className={dataset==="youtube"?"active":""} onClick={()=>setDataset("youtube")}><Video size={14}/> YouTube <span>{short(analysis.summary.youtube.events)}</span></button></div>{dataset==="music"?<MusicDashboard summary={analysis.summary} fileName={analysis.name}/>:<YoutubeDashboard summary={analysis.summary}/>}</>}
+    <footer className="footer"><span>MERET / YOUR HISTORY, WITHOUT THE GUESSWORK</span><span><Clock3 size={13}/> EVENT-BASED · LOCAL TIMEZONE</span></footer>
   </main>;
 }
