@@ -140,16 +140,17 @@ function TrackNetwork({ pairs }: { pairs: readonly TrackPair[] }) {
 }
 
 function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
-  const pairs=useMemo(()=>derivePairs(events),[events]);
-  const activeSessions=music.sessions.filter(session=>events.some(event=>event.timestampMs>=session.startMs&&event.timestampMs<=session.endMs));
+  const pairs=music.transitions;
+  const firstMs=events[0]?.timestampMs??Number.POSITIVE_INFINITY,lastMs=events[events.length-1]?.timestampMs??Number.NEGATIVE_INFINITY;
+  const activeSessions=music.sessions.filter(session=>session.endMs>=firstMs&&session.startMs<=lastMs);
   const longestSession=activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs)[0]??null;
-  const hours=Array.from({length:24},(_,h)=>events.filter(e=>e.hour===h).length);
-  const trackCounts=new Map<string,number>(); for(const e of events){const key=e.videoId??e.track;trackCounts.set(key,(trackCounts.get(key)??0)+1);}
+  const hours=Array.from({length:24},()=>0),heat=Array.from({length:7},()=>Array.from({length:24},()=>0)),artistStats=new Map<string,{tracks:Set<string>;events:number;best:{title:string;count:number}}>(),trackCounts=new Map<string,number>();
+  for(const e of events){hours[e.hour]=(hours[e.hour]??0)+1;const cell=heat[e.weekday]?.[e.hour];if(cell!==undefined)heat[e.weekday]![e.hour]=cell+1;const key=canonicalTrackKey(e);trackCounts.set(key,(trackCounts.get(key)??0)+1);if(e.artist){const item=artistStats.get(e.artist)??{tracks:new Set<string>(),events:0,best:{title:e.track,count:0}};item.events++;item.tracks.add(key);const n=(item.best.title===e.track?item.best.count:0)+1;if(n>item.best.count)item.best={title:e.track,count:n};artistStats.set(e.artist,item);}}
+  
   const repeatEventCount=[...trackCounts.values()].reduce((sum,count)=>sum+(count>1?count:0),0);
-  const days=new Map<string,MusicEvent[]>();for(const e of events){const a=days.get(e.dayKey)??[];a.push(e);days.set(e.dayKey,a);}
-  const daily=[...days.values()];
-  const corr=pearson(daily.map(x=>x.length),daily.map(x=>new Set(x.map(e=>e.videoId??e.track)).size));
-  const clusters=useMemo(()=>clusterDays(events),[events]);
+  const artistsRank=[...artistStats.entries()].sort((a,b)=>b[1].tracks.size-a[1].tracks.size||b[1].events-a[1].events).slice(0,8);
+  const singleRank=[...artistStats.entries()].sort((a,b)=>b[1].best.count-a[1].best.count).slice(0,8);
+  const medianSpan=[...activeSessions].map(s=>s.observedSpanMs).sort((a,b)=>a-b),mid=Math.floor(medianSpan.length/2),medianActive=medianSpan.length?(medianSpan.length%2?medianSpan[mid]??0:((medianSpan[mid-1]??0)+(medianSpan[mid]??0))/2):null;
   return <>
     <div className="metrics-grid">
       <Metric label="MUSIC EVENTS" value={formatNumber(events.length)} detail="Recorded YouTube Music entries" icon={Music2}/>
@@ -159,37 +160,32 @@ function Overview({ events, music }: { events: readonly MusicEvent[]; music: Mus
     </div>
     <div className="analysis-grid">
       <article className="analysis-card"><SectionTitle index="01" eyebrow="ARTIST DEPTH" title="Artists with the widest catalogue" detail="Ranked by distinct track identities, not raw event count."/>
-        {music.artists.filter(a=>events.some(e=>e.artist===a.name)).sort((a,b)=>new Set(events.filter(e=>e.artist===b.name).map(e=>e.videoId??e.track)).size-new Set(events.filter(e=>e.artist===a.name).map(e=>e.videoId??e.track)).size).slice(0,8).map((a)=>{const n=new Set(events.filter(e=>e.artist===a.name).map(e=>e.videoId??e.track)).size;return <div className="rank-row" key={a.name}><span>{a.name}</span><strong>{n} tracks</strong></div>;})}
+        {artistsRank.map(([name,value])=><div className="rank-row" key={name}><span>{name}</span><strong>{value.tracks.size} tracks</strong></div>)}
       </article>
       <article className="analysis-card"><SectionTitle index="02" eyebrow="ONE-TRACK OBSESSION" title="Artist with the most replayed single track" detail="The strongest single-song repeat count inside each artist's catalogue."/>
-        {music.artists.map(a=>{const counts=new Map<string,{title:string;count:number}>();for(const e of events.filter(x=>x.artist===a.name)){const k=e.videoId??e.track;const old=counts.get(k);counts.set(k,{title:e.track,count:(old?.count??0)+1});}const best=[...counts.values()].sort((x,y)=>y.count-x.count)[0];return best?{name:a.name,...best}:null;}).filter((x):x is {name:string;title:string;count:number}=>Boolean(x)).sort((a,b)=>b.count-a.count).slice(0,8).map(a=><div className="rank-row" key={a.name}><span>{a.name}<small className="subrank">{a.title}</small></span><strong>{a.count}×</strong></div>)}
+        {singleRank.map(([name,value])=><div className="rank-row" key={name}><span>{name}<small className="subrank">{value.best.title}</small></span><strong>{value.best.count}×</strong></div>)}
       </article>
     </div>
     <article className="analysis-card wide-card"><SectionTitle index="03" eyebrow="CIRCADIAN FINGERPRINT" title="When music enters the day" detail="Hourly event counts in your device's local timezone. Hover bars for exact counts."/><BarChart values={hours} labels={hours.map((_,i)=>String(i).padStart(2,"0"))}/></article>
-    <article className="analysis-card wide-card"><SectionTitle index="04" eyebrow="WEEKDAY × HOUR" title="Your listening heatmap" detail="A brighter cell means more history events at that weekday and hour."/><Heatmap values={Array.from({length:7},(_,day)=>Array.from({length:24},(_,hour)=>events.filter(e=>e.weekday===day&&e.hour===hour).length))}/></article>
+    <article className="analysis-card wide-card"><SectionTitle index="04" eyebrow="WEEKDAY × HOUR" title="Your listening heatmap" detail="A brighter cell means more history events at that weekday and hour."/><Heatmap values={heat}/></article>
     <div className="analysis-grid">
       <article className="analysis-card"><SectionTitle index="05" eyebrow="REPEATING ORDER" title="Tracks that follow each other" detail="Adjacent recorded events on the same local date, no more than 90 minutes apart."/>
         {pairs.transitions.slice(0,10).map((p,i)=><div className="pattern-row" key={i}><span>{p.first.track}</span><b>→</b><span>{p.second.track}</span><strong>{p.count}×</strong></div>)}
       </article>
       <article className="analysis-card"><SectionTitle index="06" eyebrow="PATTERN CLUSTERS" title="Three recurring day shapes" detail="K-means over 24-hour event-share vectors. Clusters describe timing, not genre or taste."/>
-        {clusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {formatNumber(c.events)} events · peak {String(c.peak).padStart(2,"0")}:00</small></div><MiniBars values={c.profile}/></div>)}
-        {!clusters.length&&<p className="empty-state">At least three distinct dates are needed for clustering.</p>}
+        {music.patternClusters.map(c=><div className="cluster-row" key={c.id}><div><strong>{c.label}</strong><small>{c.days} days · {formatNumber(c.events)} events · peak {String(c.peakHour).padStart(2,"0")}:00</small></div><MiniBars values={c.hourlyProfile}/></div>)}
+        {!music.patternClusters.length&&<p className="empty-state">At least three distinct dates are needed for clustering.</p>}
       </article>
     </div>
-    <article className="analysis-card wide-card"><SectionTitle index="07" eyebrow="CORRELATION, NOT CAUSATION" title="Track variety vs event volume" detail="Pearson correlation between daily event count and distinct track identities per day."/>
-      <div className="correlation-readout"><strong>{corr===null?"—":corr.toFixed(3)}</strong><span>{corr===null?"Not enough variation":Math.abs(corr)>=.7?"Strong linear association":Math.abs(corr)>=.35?"Moderate linear association":"Weak linear association"}</span></div>
-      <p className="metric-footnote">This measures association only. Takeout contains event timestamps but no reliable play duration, completion, pause, or attention signal. It cannot establish that time of day causes a listening choice, or estimate hours heard.</p>
-    </article>
-
     <div className='analysis-grid'>
       <article className='analysis-card'><SectionTitle index='08' eyebrow='SESSION DETECTION' title='Longest observed music stretch' detail='A session ends after 45 minutes without a recorded event. Span is first-to-last event, not verified playback time.'/>
         <div className='session-highlight'><strong>{longestSession?gapLabel(longestSession.observedSpanMs):'—'}</strong><span>Longest observed session span</span><small>{longestSession?`${formatNumber(longestSession.eventCount)} events · ${longestSession.dayKey}`:'No sessions'}</small></div>
-        <div className='rank-row'><span>Detected sessions</span><strong>{formatNumber(activeSessions.length)}</strong></div><div className='rank-row'><span>Median observed span</span><strong>{music.medianSessionSpanMs===null?'—':gapLabel(music.medianSessionSpanMs)}</strong></div>
+        <div className='rank-row'><span>Detected sessions</span><strong>{formatNumber(activeSessions.length)}</strong></div><div className='rank-row'><span>Median observed span</span><strong>{medianActive===null?'—':gapLabel(medianActive)}</strong></div>
         {activeSessions.slice().sort((a,b)=>b.observedSpanMs-a.observedSpanMs).slice(0,5).map((s,i)=><div className='session-row' key={s.id}><span>#{i+1} · {s.dayKey} · {s.eventCount} events</span><strong>{gapLabel(s.observedSpanMs)}</strong></div>)}
       </article><article className='analysis-card'><SectionTitle index='09' eyebrow='DAYPART SIGNATURE' title='When sessions begin' detail='Sessions are grouped by their local start hour.'/>
         {music.daypartActivity.map(p=><div className='rank-row' key={p.label}><span>{p.label}<small className='subrank'>{p.events} events</small></span><strong>{p.sessions} sessions</strong></div>)}
       </article></div>
-    <article className='analysis-card wide-card'><SectionTitle index='10' eyebrow='SCATTER / CORRELATION' title='Daily volume against track variety' detail='Hover a point to inspect its date, event count and distinct track count. Dashed line is a descriptive least-squares fit.'/><ScatterPlot events={events}/></article>
+    <article className='analysis-card wide-card'><SectionTitle index='10' eyebrow='SCATTER / CORRELATION' title='Daily volume against artist breadth' detail='Each dot is one day. Compare recorded event volume with the number of identified Topic artists.'/><ScatterPlot events={events}/></article>
   </>;
 }
 
