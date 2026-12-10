@@ -70,7 +70,7 @@ function ArtistDetail({ artist, events, onBack }: { artist: ArtistProfile; event
   const own = events.filter((event) => event.artist === artist.name);
   const counts = new Map<string, { track: ArtistTrack; count: number }>();
   for (const event of own) {
-    const key = event.videoId ?? event.track.toLowerCase();
+    const key = event.track.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const previous = counts.get(key);
     counts.set(key, { track: { key, title: event.track, videoId: event.videoId, url: event.url, count: 0, firstHeard: event.timestamp, lastHeard: event.timestamp }, count: (previous?.count ?? 0) + 1 });
   }
@@ -123,6 +123,21 @@ function pearson(x:number[],y:number[]) {
   if(x.length<2)return null;const mx=x.reduce((a,b)=>a+b,0)/x.length,my=y.reduce((a,b)=>a+b,0)/y.length;let n=0,xx=0,yy=0;
   for(let i=0;i<x.length;i++){const dx=(x[i]??0)-mx,dy=(y[i]??0)-my;n+=dx*dy;xx+=dx*dx;yy+=dy*dy;}
   return xx&&yy?n/Math.sqrt(xx*yy):null;
+}
+
+function ScatterPlot({ events }: { events: readonly MusicEvent[] }) {
+  const [hover,setHover]=useState<number|null>(null);
+  const days=new Map<string,MusicEvent[]>(); for(const e of events){const a=days.get(e.dayKey)??[];a.push(e);days.set(e.dayKey,a);}
+  const data=[...days.entries()].map(([date,a])=>({date,x:a.length,y:new Set(a.map(e=>e.videoId??e.track)).size}));
+  const mx=data.reduce((s,p)=>s+p.x,0)/(data.length||1),my=data.reduce((s,p)=>s+p.y,0)/(data.length||1),cov=data.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0),v=data.reduce((s,p)=>s+(p.x-mx)**2,0),slope=v?cov/v:0,intercept=my-slope*mx;
+  const corr=pearson(data.map(p=>p.x),data.map(p=>p.y)),W=760,H=280,L=55,R=20,T=18,B=38,X=Math.max(1,...data.map(p=>p.x)),Y=Math.max(1,...data.map(p=>p.y));
+  const px=(n:number)=>L+n/X*(W-L-R),py=(n:number)=>T+(H-T-B)*(1-n/Y);
+  return <div className='market-chart'><div className='chart-toolbar'><span className='chart-live-value'>OLS trendline · Pearson r = {corr===null?'—':corr.toFixed(3)} · {data.length} days</span></div><svg viewBox={'0 0 '+W+' '+H} onPointerLeave={()=>setHover(null)}>
+    {[0,.25,.5,.75,1].map(t=><line key={t} x1={L} x2={W-R} y1={py(Y*t)} y2={py(Y*t)} className='chart-grid'/>)}
+    <line x1={px(0)} y1={py(intercept)} x2={px(X)} y2={py(intercept+slope*X)} stroke='#e8bd67' strokeWidth='2' strokeDasharray='6 5'/>
+    {data.map((p,i)=><circle key={p.date} cx={px(p.x)} cy={py(p.y)} r={hover===i?7:4} fill={hover===i?'#f5d48e':'#53b6e8'} onPointerEnter={()=>setHover(i)} onPointerMove={()=>setHover(i)}/>)}
+    {hover!==null&&data[hover]&&<g pointerEvents='none'><rect x={Math.min(W-175,px(data[hover].x)+8)} y={Math.max(3,py(data[hover].y)-40)} width='165' height='34' rx='3' fill='#e8bd67'/><text x={Math.min(W-167,px(data[hover].x)+16)} y={Math.max(16,py(data[hover].y)-25)} fill='#15120b' fontSize='10'>{data[hover].date} · {data[hover].x} events</text><text x={Math.min(W-167,px(data[hover].x)+16)} y={Math.max(29,py(data[hover].y)-11)} fill='#15120b' fontSize='10'>{data[hover].y} distinct tracks</text></g>}
+  </svg><div className='chart-footer'><span>One point = one date</span><span>Events vs distinct track IDs</span></div></div>;
 }
 
 function Overview({ events, music }: { events: readonly MusicEvent[]; music: MusicAnalysis }) {
