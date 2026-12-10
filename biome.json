@@ -15,6 +15,9 @@
       },
       "suspicious": {
         "noExplicitAny": "error"
+      },
+      "style": {
+        "useSingleVarDeclarator": "off"
       }
     }
   },
