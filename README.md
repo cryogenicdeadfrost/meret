@@ -4,9 +4,9 @@
 
 A YouTube Music / YouTube Takeout analysis studio. Temporal mining, artist graphs, Bayesian affinity, questionable attachment to repeat listens, and Wrapped cards that actually cite their own math.
 
-MERET is named after the Egyptian figure associated with music, singing, dancing, and rejoicing. Ambitious brief for a pile of JSON exported by Google. The current release is a working analysis studio with artist drilldowns, temporal mining, directed track transitions, and a momentum-based weekly forecast.
+MERET is named after the Egyptian figure associated with music, singing, dancing, and rejoicing. Ambitious brief for a pile of JSON exported by Google. The current release adds a paper-focused Research Lab to the analysis studio. It separates live descriptive probes, experimental prototypes, and methods blocked on missing data.
 
-## Version 2.0.0
+## Version 3.0.0
 
 The importer is the boring part. The interesting part is what happens after the JSON is parsed.
 
@@ -28,7 +28,7 @@ The importer is the boring part. The interesting part is what happens after the 
 - Generate session-pair playlist seeds with direct YouTube Music links.
 - Inspect a weekday-by-hour heatmap, hourly distribution, and raw normalized event ledger.
 - Cluster daily hourly distributions with deterministic K-means (K=3) to identify recurring time-of-day shapes.
-- Inspect import diagnostics for community posts, missing timestamps, missing titles, and unknown sources.
+- Inspect import diagnostics for community posts, missing timestamps, missing titles, and unknown sources.\n- Open the Research Lab for ten selectable experimental directions, plain-language model explanations, equations, data requirements, evaluation protocols, failure modes, and a curated ten-paper reading list ordered by publication date.\n- Inspect the ten newest recorded events separately from the ten highest-activation tracks.\n- Probe ACT-R-inspired recency/frequency activation, event-gap burstiness, hourly entropy, directed transitions, and adjacent-window artist-distribution drift.\n- Distinguish live descriptive probes from incomplete prototypes and experiments requiring audio, exposure, or multi-user data.
 - Keep repeated watch events. No deduplication by video ID.
 
 The dashboard is descriptive and event-based. It does not claim that a watch event means a complete play, active attention, or a known duration. No imaginary listening minutes. We have standards.
@@ -80,7 +80,7 @@ The import and first-pass analysis run in your browser. The file is passed to a 
 
 ## Roadmap
 
-The current release covers ingestion, source separation, artist-level catalogues, repeat-return analysis, session transitions, directed track networks, interactive hourly heatmaps, K-means temporal clustering, a momentum-based next-week ranking, comeback detection, and raw event inspection. Better performer resolution, sparse artist graphs, survival analysis, Bayesian affinity, audio metadata enrichment, and the Wrapped card studio remain future milestones. Advanced ML is welcome. Cargo-cult ML is not.
+The current release covers ingestion, source separation, artist-level catalogues, repeat-return analysis, session transitions, directed track networks, interactive hourly heatmaps, K-means temporal clustering, a momentum-based next-week ranking, comeback detection, raw event inspection, and a selectable research workbench. Censor-aware survival estimation, fitted point processes, statistically tested periodicity, motif null models, Bayesian affinity, audio metadata enrichment, and multi-user causal evaluation remain research milestones. Advanced ML is welcome. Cargo-cult ML is not.
 
 ## License
 
