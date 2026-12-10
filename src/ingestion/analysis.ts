@@ -51,7 +51,7 @@ function createAnalysis(): MutableAnalysis {
 function cleanMusicTitle(value: string): string {
   return value
     .replace(/^(Watched|Viewed)\s+/i, "")
-    .replace(/\s*[[(]\s*(?:official\s+)?(?:lyric\s+)?(?:music\s+)?video\s*[)\]]/gi, " ")
+    .replace(/\s*[[(]\s*(?:official\s+)?(?:lyric\s+)?(?:music\s+)?video\s*[)\]].*$/gi, " ")
     .replace(/\s*[-|]\s*(?:official\s+)?(?:lyric\s+)?(?:music\s+)?video(?:\s*\|.*)?$/i, "")
     .replace(/\s*[[(]\s*(?:official\s+)?(?:audio|lyrics?|visualizer)\s*[)\]]/gi, " ")
     .replace(/\s+/g, " ")
