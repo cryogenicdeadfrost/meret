@@ -9,7 +9,10 @@ The name comes from Meret, an Egyptian figure associated with music. The project
 - Imports a Google Takeout `watch-history.json` file directly in the browser.
 - Streams the top-level JSON array through a Web Worker instead of parsing the entire export on the UI thread.
 - Keeps YouTube Music and ordinary YouTube activity in separate views.
-- Builds a searchable track catalogue with artist filtering, event counts, latest appearance, and YouTube Music links.
+- Builds a searchable track catalogue with artist filtering, event counts, latest appearance, and external music-provider search links.
+- Offers optional Apple Music catalogue lookup for selected tracks, including matched album artwork, album links, artist links, and track links.
+- Builds custom playlists from recent appearances, recorded frequency, lower-frequency discovery with artist variety, or observed track transitions.
+- Exports generated playlists as M3U, CSV, or JSON without uploading the imported history.
 - Shows artist catalogues, track-level frequency, first and last appearances, and hourly activity.
 - Measures repeat events and return intervals while preserving repeated records.
 - Mines adjacent-track transitions and short-session co-occurrences.
@@ -28,7 +31,7 @@ npm install
 npm run dev
 ```
 
-Open the local Vite URL, export your YouTube history from Google Takeout, and import the `watch-history.json` file. Analysis runs in the browser. MERET does not require an account or a backend service.
+Open the local Vite URL, export your YouTube history from Google Takeout, and import the `watch-history.json` file. Analysis runs in the browser. MERET does not require an account or a backend service. Optional artwork lookup sends only the selected track title and artist to Apple’s public iTunes Search API. The imported Takeout file is not uploaded.
 
 For a production build and local verification:
 
@@ -74,7 +77,7 @@ Do not commit Takeout exports, personal event logs, or derived personal datasets
 
 Takeout does not contain enough information to infer completed plays, listening duration, skips, exposure, audio embeddings, or the reason a track was selected. It is also a single-user history, not a population dataset. Methods that need those signals are documented as future work rather than approximated with unrelated fields.
 
-Artist metadata can be incomplete. Title cleanup and artist/title grouping are heuristic. Results should be read as analysis of the exported records, not as a definitive account of a person's musical preferences.
+Artist metadata can be incomplete. Title cleanup and artist/title grouping are heuristic. Results should be read as analysis of the exported records, not as a definitive account of a person's musical preferences. External catalogue matches are optional and can be missing or ambiguous. MERET requires an exact title and, when available, artist match before showing Apple catalogue artwork. Provider search links are searches, not confirmed track identities. Playlist exports are files for compatible players and do not create playlists inside Spotify, Apple Music, or YouTube Music.
 
 ## License
 
