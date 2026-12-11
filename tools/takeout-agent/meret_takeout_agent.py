@@ -325,6 +325,15 @@ class AgentHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
 
+    def send_api_error(self, status: int, message: str):
+        body = json.dumps({"error": message}).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.headers_for_origin()
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_OPTIONS(self):
         origin = self.headers.get("Origin")
         if origin not in self.origins:
@@ -337,7 +346,7 @@ class AgentHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path not in {"/api/status", "/api/history"}:
-            self.send_error(404)
+            self.send_api_error(404, "Unknown local agent endpoint.")
             return
         origin = self.headers.get("Origin")
         if origin and origin not in self.origins:
@@ -346,7 +355,7 @@ class AgentHandler(BaseHTTPRequestHandler):
         if not secrets.compare_digest(
             self.headers.get("Authorization", ""), f"Bearer {self.token}"
         ):
-            self.send_error(401, "Invalid local agent token")
+            self.send_api_error(401, "Invalid local agent token.")
             return
         if parsed.path == "/api/status":
             body = json.dumps(self.store.status()).encode("utf-8")
