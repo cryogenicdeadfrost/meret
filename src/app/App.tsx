@@ -3,6 +3,10 @@ import { useMemo, useState } from "react";
 import { ImportPanel } from "../components/ImportPanel";
 import { buildResearchSnapshot } from "../ingestion/research";
 import { buildForecast } from "../ingestion/recommendation";
+import { findStoreMetadata, storeSearchLinks } from "../ingestion/music-catalogue";
+import type { StoreMetadata } from "../ingestion/music-catalogue";
+import { buildCustomPlaylist, playlistCsv, playlistM3u } from "../ingestion/playlist-builder";
+import type { PlaylistStrategy } from "../ingestion/playlist-builder";
 import type { ArtistProfile, ArtistTrack, ImportSummary, MusicEvent, MusicAnalysis, RecentTrack, TrackPair } from "../types/analysis";
 
 type Range = "all" | "90d" | "30d" | "7d";
@@ -219,6 +223,9 @@ function TracksPage({ events }: { events: readonly MusicEvent[] }) {
   const [artist,setArtist]=useState("all");
   const [sort,setSort]=useState<"events"|"recent"|"title">("events");
   const [selectedKey,setSelectedKey]=useState<string|null>(null);
+  const [catalogue,setCatalogue]=useState<Record<string,StoreMetadata>>({});
+  const [lookupLoading,setLookupLoading]=useState(false);
+  const [lookupError,setLookupError]=useState<string|null>(null);
   const tracks=useMemo(()=>{const map=new Map<string,{track:string;artist:string|null;count:number;latest:number;videoId:string|null;url:string|null}>();for(const event of events){const key=canonicalTrackKey(event),old=map.get(key);map.set(key,{track:old?.track??event.track,artist:old?.artist??event.artist,count:(old?.count??0)+1,latest:Math.max(old?.latest??0,event.timestampMs),videoId:old?.videoId??event.videoId,url:old?.url??event.url});}return [...map.entries()].map(([key,value])=>({key,...value}));},[events]);
   const artists=useMemo(()=>[...new Set(tracks.map(track=>track.artist).filter((value):value is string=>Boolean(value)))].sort((a,b)=>a.localeCompare(b)),[tracks]);
   const visible=useMemo(()=>tracks.filter(track=>(artist==="all"||track.artist===artist)&&(`${track.track} ${track.artist??""}`).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a,b)=>sort==="title"?a.track.localeCompare(b.track):sort==="recent"?b.latest-a.latest||b.count-a.count:b.count-a.count||a.track.localeCompare(b.track)),[tracks,artist,query,sort]);
@@ -229,13 +236,46 @@ function TracksPage({ events }: { events: readonly MusicEvent[] }) {
   const middle=Math.floor(returnGaps.length/2);
   const medianGap=returnGaps.length===0?null:returnGaps.length%2===1?(returnGaps[middle]??null):((returnGaps[middle-1]??0)+(returnGaps[middle]??0))/2;
   const latestSelectedEvent=selectedEvents.at(-1);
+  const selectedMetadata=selectedTrack?catalogue[selectedTrack.key]??null:null;
+  const providerLinks=selectedTrack?storeSearchLinks(selectedTrack.track,selectedTrack.artist):null;
+  const lookupArtwork=async()=>{
+    if(!selectedTrack)return;
+    setLookupLoading(true);setLookupError(null);
+    try{
+      const metadata=await findStoreMetadata(selectedTrack.track,selectedTrack.artist);
+      if(metadata)setCatalogue(previous=>({...previous,[selectedTrack.key]:metadata}));
+      else setLookupError("No exact catalogue match was found. Try the provider search links instead.");
+    }catch(error){
+      setLookupError(error instanceof Error?error.message:"Catalogue lookup failed.");
+    }finally{setLookupLoading(false);}
+  };
   const formatGap=(ms:number)=>{const hours=ms/3600000;if(hours<1)return `${Math.round(ms/60000)} min`;if(hours<48)return `${hours.toFixed(1)} h`;return `${(hours/24).toFixed(1)} days`;};
   return <section className="page-panel"><SectionTitle index="TRACK LIBRARY" eyebrow="BROWSE YOUR HISTORY" title="Every track in the record" detail="A searchable catalogue built from canonical artist + title pairs. Repeated events stay counted, while alternate uploads are grouped when their normalized identity matches."/>
     <div className="metrics-grid three"><Metric label="TRACK IDENTITIES" value={formatNumber(tracks.length)} detail="Canonical artist + title pairs" icon={Disc3}/><Metric label="RECORDED EVENTS" value={formatNumber(events.length)} detail="Within the selected date range" icon={Activity}/><Metric label="IDENTIFIED ARTISTS" value={formatNumber(artists.length)} detail="Topic-channel artist signals" icon={Users}/></div>
     <div className="library-toolbar"><label className="library-search"><span>SEARCH TRACKS OR ARTISTS</span><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Track, artist…" aria-label="Search tracks and artists"/></label><label><span>ARTIST</span><select value={artist} onChange={event=>setArtist(event.target.value)}><option value="all">All identified artists</option>{artists.map(name=><option key={name} value={name}>{name}</option>)}</select></label><label><span>SORT BY</span><select value={sort} onChange={event=>setSort(event.target.value as typeof sort)}><option value="events">Most recorded</option><option value="recent">Most recent</option><option value="title">Title A–Z</option></select></label></div>
     <div className="library-summary"><span>SHOWING <b>{formatNumber(visible.length)}</b> OF {formatNumber(tracks.length)} TRACKS</span><span>{formatNumber(totalEvents)} RECORDED EVENTS IN VIEW</span></div>
     {visible.length?<div className="track-library">{visible.map((track,index)=>{const href=trackHref({track:track.track,artist:track.artist,videoId:track.videoId,url:track.url,timestamp:""});return <article className="library-track" key={track.key}><span className="library-track-index">{String(index+1).padStart(3,"0")}</span><div className="library-track-copy"><strong>{track.track}</strong><small>{track.artist??"Artist unresolved"}</small></div><div className="library-track-meta"><b>{formatNumber(track.count)}×</b><small>{new Date(track.latest).toLocaleDateString(undefined,{dateStyle:"medium"})}</small></div><button type="button" className="library-details" onClick={()=>setSelectedKey(selectedKey===track.key?null:track.key)} aria-expanded={selectedKey===track.key}>{selectedKey===track.key?"Close":"Details"}</button>{href?<a className="library-open" href={href} target="_blank" rel="noreferrer" aria-label={`Open ${track.track} on YouTube Music`}><ExternalLink size={14}/></a>:<span className="library-open unavailable" aria-label="No YouTube Music link"><ExternalLink size={14}/></span>}</article>;})}</div>:<div className="artist-empty">No tracks match the current search and filters.</div>}
-    {selectedTrack&&<section className="track-detail" aria-label={`Event history for ${selectedTrack.track}`}><div className="track-detail-heading"><div><span className="eyebrow">TRACK RECORD / EVENT HISTORY</span><h3>{selectedTrack.track}</h3><p>{selectedTrack.artist??"Artist unresolved"}</p></div><button type="button" className="library-details" onClick={()=>setSelectedKey(null)}>Close details</button></div><div className="track-detail-stats"><div><small>RECORDED EVENTS</small><strong>{formatNumber(selectedEvents.length)}</strong></div><div><small>FIRST APPEARANCE</small><strong>{selectedEvents[0]?new Date(selectedEvents[0].timestampMs).toLocaleDateString(undefined,{dateStyle:"medium"}):"—"}</strong></div><div><small>LATEST APPEARANCE</small><strong>{latestSelectedEvent?new Date(latestSelectedEvent.timestampMs).toLocaleDateString(undefined,{dateStyle:"medium"}):"—"}</strong></div><div><small>MEDIAN RETURN GAP</small><strong>{medianGap===null?"—":formatGap(medianGap)}</strong></div></div><div className="track-event-list">{selectedEvents.slice().reverse().map((event,index)=><div className="track-event" key={`${event.timestamp}-${index}`}><span>{String(selectedEvents.length-index).padStart(3,"0")}</span><strong>{new Date(event.timestampMs).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</strong><small>{index<selectedEvents.length-1&&selectedEvents[selectedEvents.length-index-2]?`${formatGap(event.timestampMs-(selectedEvents[selectedEvents.length-index-2]?.timestampMs??event.timestampMs))} since previous event`:"Earliest recorded event"}</small></div>)}</div><p className="metric-footnote">These are timestamped Takeout records. Return gaps measure time between recorded events, not continuous listening or completed plays.</p></section>}
+    {selectedTrack&&<section className="track-detail" aria-label={`Event history for ${selectedTrack.track}`}><div className="track-detail-heading"><div><span className="eyebrow">TRACK RECORD / EVENT HISTORY</span><h3>{selectedTrack.track}</h3><p>{selectedTrack.artist??"Artist unresolved"}</p></div><button type="button" className="library-details" onClick={()=>setSelectedKey(null)}>Close details</button></div>
+      <div className="track-catalogue-tools">
+        <div className="catalogue-artwork">
+          {selectedMetadata?.artworkUrl?<img src={selectedMetadata.artworkUrl} alt={`Cover artwork for ${selectedMetadata.collectionName??selectedMetadata.trackName}`} loading="lazy"/>:<div className="artwork-placeholder"><Disc3 size={34}/><span>NO ARTWORK LOADED</span></div>}
+        </div>
+        <div className="catalogue-copy">
+          <span className="eyebrow">EXTERNAL MUSIC CATALOGUE</span>
+          {selectedMetadata?<><h4>{selectedMetadata.collectionName??selectedMetadata.trackName}</h4><p>{selectedMetadata.artistName}{selectedMetadata.genre? ` · ${selectedMetadata.genre}`:""}{selectedMetadata.releaseDate? ` · ${new Date(selectedMetadata.releaseDate).getFullYear()}`:""}</p><small className="catalogue-match">{selectedMetadata.match==="artist-and-title"?"Exact artist + title match":"Title-only match · verify artist"}</small></>:<><h4>Find artwork and release metadata</h4><p>Optional lookup against Apple's public music catalogue. Your search sends this track title and artist to Apple.</p></>}
+          <div className="catalogue-actions">
+            {!selectedMetadata&&<button type="button" className="library-details" onClick={lookupArtwork} disabled={lookupLoading}>{lookupLoading?"Searching…":"Find cover art & album"}</button>}
+            {selectedMetadata?.trackUrl&&<a href={selectedMetadata.trackUrl} target="_blank" rel="noreferrer">Apple Music track <ExternalLink size={11}/></a>}
+            {selectedMetadata?.collectionUrl&&<a href={selectedMetadata.collectionUrl} target="_blank" rel="noreferrer">Open album <ExternalLink size={11}/></a>}
+            {selectedMetadata?.artistUrl&&<a href={selectedMetadata.artistUrl} target="_blank" rel="noreferrer">Apple artist page <ExternalLink size={11}/></a>}
+          </div>
+          {lookupError&&<p className="catalogue-error" role="status">{lookupError}</p>}
+        </div>
+      </div>
+      <div className="provider-links">
+        <span>FIND THIS TRACK ELSEWHERE</span>
+        {providerLinks&&<><a href={providerLinks.youtubeMusic} target="_blank" rel="noreferrer">YouTube Music <ExternalLink size={11}/></a><a href={selectedMetadata?.trackUrl??providerLinks.appleMusic} target="_blank" rel="noreferrer">Apple Music <ExternalLink size={11}/></a><a href={providerLinks.spotify} target="_blank" rel="noreferrer">Spotify <ExternalLink size={11}/></a><a href={providerLinks.deezer} target="_blank" rel="noreferrer">Deezer <ExternalLink size={11}/></a></>}
+      </div><div className="track-detail-stats"><div><small>RECORDED EVENTS</small><strong>{formatNumber(selectedEvents.length)}</strong></div><div><small>FIRST APPEARANCE</small><strong>{selectedEvents[0]?new Date(selectedEvents[0].timestampMs).toLocaleDateString(undefined,{dateStyle:"medium"}):"—"}</strong></div><div><small>LATEST APPEARANCE</small><strong>{latestSelectedEvent?new Date(latestSelectedEvent.timestampMs).toLocaleDateString(undefined,{dateStyle:"medium"}):"—"}</strong></div><div><small>MEDIAN RETURN GAP</small><strong>{medianGap===null?"—":formatGap(medianGap)}</strong></div></div><div className="track-event-list">{selectedEvents.slice().reverse().map((event,index)=><div className="track-event" key={`${event.timestamp}-${index}`}><span>{String(selectedEvents.length-index).padStart(3,"0")}</span><strong>{new Date(event.timestampMs).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</strong><small>{index<selectedEvents.length-1&&selectedEvents[selectedEvents.length-index-2]?`${formatGap(event.timestampMs-(selectedEvents[selectedEvents.length-index-2]?.timestampMs??event.timestampMs))} since previous event`:"Earliest recorded event"}</small></div>)}</div><p className="metric-footnote">These are timestamped Takeout records. Return gaps measure time between recorded events, not continuous listening or completed plays.</p></section>}
     <p className="metric-footnote">This catalogue groups normalized artist + title identities. It does not claim that separate versions or uploads are the same recording. Counts are recorded history events, not verified completed plays.</p>
   </section>;
 }
@@ -269,8 +309,17 @@ function PatternsPage({ music, events }: { music: MusicAnalysis; events: readonl
   </section>;
 }
 
-function PlaylistsPage({ music }: { music: MusicAnalysis }) {
+function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readonly MusicEvent[] }) {
   const pairs=music.playlists;
+  const [strategy,setStrategy]=useState<PlaylistStrategy>("discovery");
+  const [limit,setLimit]=useState(20);
+  const [title,setTitle]=useState("MERET / Custom Mix");
+  const generated=useMemo(()=>buildCustomPlaylist(events,strategy,limit,music.transitions),[events,strategy,limit,music.transitions]);
+  const download=(format:"m3u"|"csv"|"json")=>{
+    const content=format==="m3u"?playlistM3u(title,generated):format==="csv"?playlistCsv(generated):JSON.stringify({name:title,strategy,tracks:generated.map((item,index)=>({position:index+1,title:item.track.track,artist:item.track.artist,recordedEvents:item.count,latestEvent:new Date(item.latestMs).toISOString(),youtubeMusicUrl:item.track.url}))},null,2);
+    const blob=new Blob([content],{type:format==="m3u"?"audio/x-mpegurl":format==="csv"?"text/csv":"application/json"});
+    const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download=`${title.toLocaleLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"meret-playlist"}.${format}`;document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+  };
   const groups=useMemo(()=>{
     const map=new Map<string,{anchor:RecentTrack; neighbours:Map<string,{track:RecentTrack;count:number}>}>();
     const add=(anchor:RecentTrack,other:RecentTrack,count:number)=>{
@@ -284,8 +333,23 @@ function PlaylistsPage({ music }: { music: MusicAnalysis }) {
     for(const pair of pairs){add(pair.first,pair.second,pair.count);add(pair.second,pair.first,pair.count);}
     return [...map.values()].map(group=>({anchor:group.anchor,tracks:[...group.neighbours.values()].sort((a,b)=>b.count-a.count).slice(0,5),support:[...group.neighbours.values()].reduce((sum,item)=>sum+item.count,0)})).filter(group=>group.tracks.length>=2).sort((a,b)=>b.support-a.support).slice(0,12);
   },[pairs]);
-  return <section className="page-panel"><SectionTitle index="SESSION MIXTAPE" eyebrow="DATA-DERIVED PLAYLISTS" title="Tracks that repeatedly share a session" detail="Each mix starts with an anchor track and adds tracks most often found in the same short listening sessions. Ordered by repeated co-occurrence support."/>
-    <div className="playlist-note"><Sparkles size={16}/><span>Not an album detector. The export has no album IDs, genre tags or audio embeddings. These mixes represent temporal co-occurrence, not confirmed album/theme similarity. Open each track to inspect it on YouTube Music.</span></div>
+  return <section className="page-panel">
+    <div className="playlist-builder-hero"><div><span className="card-kicker">MERET / PLAYLIST STUDIO</span><h2>Build a mix from <em>your history.</em></h2><p>Choose the signal that shapes the sequence. Every generated list is reproducible from the selected event range.</p></div><div className="playlist-builder-stamp"><Disc3 size={24}/><strong>{generated.length} TRACKS</strong><small>{formatNumber(generated.reduce((sum,item)=>sum+item.count,0))} recorded events represented</small></div></div>
+    <div className="playlist-builder-controls">
+      <label><span>PLAYLIST NAME</span><input value={title} onChange={event=>setTitle(event.target.value)} maxLength={64}/></label>
+      <label><span>BUILD STRATEGY</span><select value={strategy} onChange={event=>setStrategy(event.target.value as PlaylistStrategy)}><option value="discovery">Discovery · low-frequency tracks + artist variety</option><option value="recent">Recent · latest appearances first</option><option value="repeats">Familiar · most recorded tracks first</option><option value="sequence">Sequence · follow observed transitions</option></select></label>
+      <label><span>TRACK LIMIT · {limit}</span><input type="range" min="5" max="50" step="5" value={limit} onChange={event=>setLimit(Number(event.target.value))}/></label>
+    </div>
+    <div className="playlist-preview">
+      <div className="playlist-cover"><span>MERET / MIXTAPE</span><Disc3 size={62}/><strong>{title||"Untitled mix"}</strong><small>{strategy.toUpperCase()} · {generated.length} TRACKS</small></div>
+      <div className="playlist-preview-list"><div className="playlist-preview-head"><div><span className="card-kicker">GENERATED SEQUENCE</span><h3>{title||"Untitled mix"}</h3></div><div className="playlist-export"><button type="button" onClick={()=>download("m3u")} disabled={!generated.length}>Export M3U</button><button type="button" onClick={()=>download("csv")} disabled={!generated.length}>CSV</button><button type="button" onClick={()=>download("json")} disabled={!generated.length}>JSON</button></div></div>
+        {generated.map((item,index)=><div className="playlist-track generated-track" key={item.key}><span className="playlist-index">{String(index+1).padStart(2,"0")}</span><div><strong>{item.track.track}</strong><small>{item.track.artist??"Artist unresolved"} · {item.count} recorded events</small></div><span className="generated-date">{new Date(item.latestMs).toLocaleDateString(undefined,{dateStyle:"medium"})}</span><TrackLink item={item.track} label="Open track on YouTube Music"/></div>)}
+        {!generated.length&&<p className="empty-state">No tracks are available for this strategy in the selected range. Sequence mode needs matching observed transitions.</p>}
+      </div>
+    </div>
+    <p className="playlist-export-note">Exports are local files. M3U entries use available YouTube Music URLs. Spotify, Apple Music and Deezer do not accept a playlist from this file automatically. MERET does not claim that an exported playlist has been created inside those services.</p>
+    <div className="session-mixes-heading"><SectionTitle index="SESSION MIXTAPE" eyebrow="CO-OCCURRENCE PLAYLISTS" title="Tracks that repeatedly share a session" detail="These existing mixes are built from repeated same-session co-occurrence, not album or genre metadata."/></div>
+    <div className="playlist-note"><Sparkles size={16}/><span>The export has no album IDs, genre tags or audio embeddings. These mixes represent temporal co-occurrence, not confirmed album/theme similarity.</span></div>
     <div className="playlist-grid">{groups.map((group,i)=><article className="playlist-card" key={group.anchor.videoId??group.anchor.track}><div className="playlist-number">SESSION MIX / {String(i+1).padStart(2,"0")} · {group.support} CO-OCCURRENCE COUNTS</div>
       {[group.anchor,...group.tracks.map(item=>item.track)].map((track,index)=><div className="playlist-track" key={track.videoId??track.track}><span className="playlist-index">{String(index+1).padStart(2,"0")}</span><div><strong>{track.track}</strong><small>{track.artist??"Artist unavailable"}{index>0? ` · ${group.tracks[index-1]?.count??0} shared sessions`:" · anchor track"}</small></div><TrackLink item={track} label="Open track on YouTube Music"/></div>)}
       <div className="playlist-footer"><strong>{group.tracks.length+1} tracks</strong><span>Built from repeated same-session appearances</span></div></article>)}</div>
@@ -381,9 +445,9 @@ function MusicDashboard({ summary, fileName }: { summary: ImportSummary; fileNam
   return <section className="dashboard">
     <div className="dashboard-heading"><div><div className="eyebrow"><span className="eyebrow-line"/> HISTORY ANALYSED / {rangeLabel}</div><h2>Your music,<br/><em>under the microscope.</em></h2></div><p className="file-label">{fileName} · {formatNumber(summary.totalRecords)} source records</p></div>
     <div className="dashboard-controls"><div className="dataset-tabs" role="tablist" aria-label="Analysis section">{nav.map(item=>{const Icon=item.icon;return <button type="button" key={item.id} className={page===item.id?"active":""} onClick={()=>{setPage(item.id);setSelectedArtist(null);}}><Icon size={14}/>{item.label}</button>;})}</div><div className="range-switch" aria-label="Analysis date range">{(["all","90d","30d","7d"] as const).map(v=><button type="button" key={v} className={range===v?"active":""} onClick={()=>{setRange(v);setCustomFrom("");setCustomTo("");setSelectedArtist(null);}}>{v==="all"?"All time":v==="90d"?"90 days":v==="30d"?"30 days":"7 days"}</button>)}<label className="date-filter">FROM <input type="datetime-local" value={customFrom} onChange={e=>{setCustomFrom(e.target.value);setRange("all");}}/></label><label className="date-filter">TO <input type="datetime-local" value={customTo} onChange={e=>{setCustomTo(e.target.value);setRange("all");}}/></label></div></div>
-    {selected&&page==="artists"?<ArtistDetail artist={selected} events={events} onBack={()=>setSelectedArtist(null)}/>:page==="overview"?<Overview events={events} music={summary.music}/>:page==="tracks"?<TracksPage events={events}/>:page==="artists"?<ArtistsPage events={events} onSelect={setSelectedArtist}/>:page==="patterns"?<PatternsPage music={summary.music} events={events}/>:page==="playlists"?<PlaylistsPage music={summary.music}/>:page==="forecast"?<ForecastPage events={events}/>:page==="research"?<ResearchPage events={events}/>:<DataPage events={events}/>}
+    {selected&&page==="artists"?<ArtistDetail artist={selected} events={events} onBack={()=>setSelectedArtist(null)}/>:page==="overview"?<Overview events={events} music={summary.music}/>:page==="tracks"?<TracksPage events={events}/>:page==="artists"?<ArtistsPage events={events} onSelect={setSelectedArtist}/>:page==="patterns"?<PatternsPage music={summary.music} events={events}/>:page==="playlists"?<PlaylistsPage music={summary.music} events={events}/>:page==="forecast"?<ForecastPage events={events}/>:page==="research"?<ResearchPage events={events}/>:<DataPage events={events}/>}
     <div className="diagnostics"><span><strong>{formatNumber(summary.diagnostics.missingTimestamp)}</strong> missing timestamps</span><span><strong>{formatNumber(summary.diagnostics.missingTitle)}</strong> missing titles</span><span><strong>{formatNumber(summary.diagnostics.excludedCommunityPosts)}</strong> community posts excluded</span><span>Time zone: device local</span></div>
-    <p className="caveat"><Activity size={13}/> Takeout records events, not verified full plays. No listening minutes or causal claims are inferred. All song links open YouTube Music.</p>
+    <p className="caveat"><Activity size={13}/> Takeout records events, not verified full plays. No listening minutes or causal claims are inferred. Track links open YouTube Music or provider search pages. Catalogue enrichment is optional and sends only the selected track query to Apple.</p>
   </section>;
 }
 
