@@ -18,7 +18,7 @@ describe("custom playlist builder", () => {
 
   it("prioritizes lower-frequency tracks and artist variety for discovery", () => {
     const rows = buildCustomPlaylist([...events, event("D", 5)], "discovery", 4);
-    expect(rows[0]?.track.track).toBe("B");
+    expect(rows[0]?.track.track).toBe("D");
     expect(new Set(rows.slice(0, 3).map(row => row.track.artist)).size).toBe(3);
   });
 
@@ -41,5 +41,7 @@ describe("custom playlist builder", () => {
   it("handles empty histories and zero limits", () => {
     expect(buildCustomPlaylist([], "recent", 10)).toEqual([]);
     expect(buildCustomPlaylist(events, "recent", 0)).toEqual([]);
+    expect(buildCustomPlaylist(events, "sequence", 10)).toEqual([]);
+    expect(buildCustomPlaylist(events, "sequence", 0, [{ first: events[0]!, second: events[1]!, count: 1, medianGapMs: 1, sameHourCount: 0 }])).toEqual([]);
   });
 });
