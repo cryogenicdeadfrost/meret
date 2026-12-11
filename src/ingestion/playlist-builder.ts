@@ -94,7 +94,7 @@ export function playlistM3u(title: string, tracks: readonly PlaylistCandidate[])
       ? `https://music.youtube.com/watch?v=${encodeURIComponent(item.track.videoId)}`
       : null);
     if (!url) continue;
-    lines.push(`#EXTINF:-1,${item.track.artist ? `${item.track.artist} - ` : ""}${item.track.track}`, url);
+    lines.push(`#EXTINF:-1,${`${item.track.artist ? `${item.track.artist} - ` : ""}${item.track.track}`.replace(/[\\r\\n]/g, " ")}`, url);
   }
   return lines.join("\n");
 }
