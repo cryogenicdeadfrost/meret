@@ -27,7 +27,7 @@ let identityPromise: Promise<void> | null = null;
 async function loadGoogleIdentity(): Promise<void> {
   if (window.google?.accounts.oauth2) return;
   if (!identityPromise) {
-    identityPromise = new Promise((resolve, reject) => {
+    identityPromise = new Promise<void>((resolve, reject) => {
       const existing = document.querySelector<HTMLScriptElement>(`script[src="${GOOGLE_IDENTITY_SCRIPT}"]`);
       const script = existing ?? document.createElement("script");
       const timeout = window.setTimeout(() => reject(new Error("Google Identity Services did not load in time.")), 15000);
