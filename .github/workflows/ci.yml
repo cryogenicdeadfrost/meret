@@ -24,4 +24,6 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
-      - name: Test local Takeout agent\n        run: python -m unittest discover -s tools/takeout-agent -p "test_*.py"\n      - run: npm run build
+      - name: Test local Takeout agent
+        run: python -m unittest discover -s tools/takeout-agent -p "test_*.py"
+      - run: npm run build
