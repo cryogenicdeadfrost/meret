@@ -93,6 +93,26 @@ async function youtubeRequest<T>(path: string, token: string, body?: unknown): P
   return payload as T;
 }
 
+export function extractYouTubeVideoId(value: string): string | null {
+  const candidate = value.trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(candidate)) return candidate;
+  try {
+    const url = new URL(candidate);
+    const host = url.hostname.toLowerCase();
+    if (host === "youtu.be") {
+      const id = url.pathname.split("/").filter(Boolean)[0];
+      return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    }
+    if (["youtube.com", "www.youtube.com", "music.youtube.com", "m.youtube.com"].includes(host)) {
+      const id = url.searchParams.get("v") ?? url.pathname.match(/^\/(?:shorts|embed)\/([^/]+)/)?.[1];
+      return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export interface YouTubePublishResult {
   readonly playlistId: string;
   readonly playlistUrl: string;
@@ -139,11 +159,13 @@ export async function publishYouTubePlaylist(
   let attempted = 0;
   const failed: { title: string; reason: string }[] = [];
   for (const candidate of unique) {
+    const videoId = candidate.track.videoId;
+    if (!videoId) continue;
     try {
       await youtubeRequest("playlistItems?part=snippet", accessToken, {
         snippet: {
           playlistId: created.id,
-          resourceId: { kind: "youtube#video", videoId: candidate.track.videoId },
+          resourceId: { kind: "youtube#video", videoId },
         },
       });
       added += 1;
