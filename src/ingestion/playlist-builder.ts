@@ -27,6 +27,7 @@ export function buildCustomPlaylist(
     });
   }
   const rows = [...catalogue.values()];
+  if (limit <= 0 || rows.length === 0) return [];
   if (strategy === "recent") rows.sort((a, b) => b.latestMs - a.latestMs || b.count - a.count);
   else if (strategy === "repeats") rows.sort((a, b) => b.count - a.count || b.latestMs - a.latestMs);
   else if (strategy === "discovery") {
@@ -49,6 +50,7 @@ export function buildCustomPlaylist(
       const to = canonicalKey(edge.second);
       edgeCounts.set(`${from}\u0001${to}`, (edgeCounts.get(`${from}\u0001${to}`) ?? 0) + edge.count);
     }
+    if (edgeCounts.size === 0) return [];
     const outgoing = new Map<string, number>();
     for (const [pair, count] of edgeCounts) {
       const separator = pair.indexOf("\u0001");
@@ -104,7 +106,7 @@ export function playlistCsv(tracks: readonly PlaylistCandidate[]): string {
     ...tracks.map((item, index) => [
       String(index + 1), quote(item.track.track), quote(item.track.artist ?? ""),
       String(item.count), quote(new Date(item.latestMs).toISOString()),
-      quote(item.track.url ?? ""),
+      quote(item.track.url ?? (item.track.videoId ? `https://music.youtube.com/watch?v=${encodeURIComponent(item.track.videoId)}` : "")),
     ].join(",")),
   ].join("\n");
 }
