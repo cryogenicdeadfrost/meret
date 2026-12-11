@@ -350,7 +350,7 @@ function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readon
   };
 
   const download=(format:"m3u"|"csv"|"json")=>{
-    const content=format==="m3u"?playlistM3u(title,generated):format==="csv"?playlistCsv(generated):JSON.stringify({name:title,strategy,tracks:generated.map((item,index)=>({position:index+1,title:item.track.track,artist:item.track.artist,recordedEvents:item.count,latestEvent:new Date(item.latestMs).toISOString(),youtubeMusicUrl:item.track.url}))},null,2);
+    const content=format==="m3u"?playlistM3u(title,publishTracks):format==="csv"?playlistCsv(publishTracks):JSON.stringify({name:title,strategy,tracks:publishTracks.map((item,index)=>({position:index+1,title:item.track.track,artist:item.track.artist,recordedEvents:item.count,latestEvent:new Date(item.latestMs).toISOString(),youtubeMusicUrl:item.track.url}))},null,2);
     const blob=new Blob([content],{type:format==="m3u"?"audio/x-mpegurl":format==="csv"?"text/csv":"application/json"});
     const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download=`${title.toLocaleLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"meret-playlist"}.${format}`;document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
@@ -377,7 +377,7 @@ function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readon
     <div className="playlist-preview">
       <div className="playlist-cover"><span>MERET / MIXTAPE</span><Disc3 size={62}/><strong>{title||"Untitled mix"}</strong><small>{strategy.toUpperCase()} · {generated.length} TRACKS</small></div>
       <div className="playlist-preview-list"><div className="playlist-preview-head"><div><span className="card-kicker">GENERATED SEQUENCE</span><h3>{title||"Untitled mix"}</h3></div><div className="playlist-export"><button type="button" onClick={()=>download("m3u")} disabled={!generated.length}>Export M3U</button><button type="button" onClick={()=>download("csv")} disabled={!generated.length}>CSV</button><button type="button" onClick={()=>download("json")} disabled={!generated.length}>JSON</button></div></div>
-        {generated.map((item,index)=><div className="playlist-track generated-track" key={item.key}><span className="playlist-index">{String(index+1).padStart(2,"0")}</span><div><strong>{item.track.track}</strong><small>{item.track.artist??"Artist unresolved"} · {item.count} recorded events</small></div><span className="generated-date">{new Date(item.latestMs).toLocaleDateString(undefined,{dateStyle:"medium"})}</span><TrackLink item={item.track} label="Open track on YouTube Music"/></div>)}
+        {publishTracks.map((item,index)=><div className="playlist-track generated-track" key={item.key}><span className="playlist-index">{String(index+1).padStart(2,"0")}</span><div><strong>{item.track.track}</strong><small>{item.track.artist??"Artist unresolved"} · {item.count} recorded events</small></div><span className="generated-date">{new Date(item.latestMs).toLocaleDateString(undefined,{dateStyle:"medium"})}</span><TrackLink item={item.track} label="Open track on YouTube Music"/></div>)}
         {!generated.length&&<p className="empty-state">No tracks are available for this strategy in the selected range. Sequence mode needs matching observed transitions.</p>}
       </div>
     </div>
