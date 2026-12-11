@@ -51,7 +51,7 @@ export function buildCustomPlaylist(
     }
     const outgoing = new Map<string, number>();
     for (const [pair, count] of edgeCounts) {
-      const separator = pair.indexOf("\\u0001");
+      const separator = pair.indexOf("\u0001");
       if (separator < 0) continue;
       const from = pair.slice(0, separator);
       outgoing.set(from, (outgoing.get(from) ?? 0) + count);
