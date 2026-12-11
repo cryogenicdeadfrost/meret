@@ -23,3 +23,6 @@ MERET-data/
 *.sqlite3-shm
 *.sqlite3-wal
 agent-token.txt
+
+__pycache__/
+*.py[cod]
