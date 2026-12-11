@@ -574,3 +574,8 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
 .video-id-row input { min-width:0; min-height:32px; padding:7px 9px; color:#e4eaf2; background:#0b131e; border:1px solid rgba(145,164,190,.24); border-radius:3px; font-size:10px; }
 .video-id-row>small { grid-column:3; }
 @media(max-width:650px) { .video-id-row { grid-template-columns:1fr; } .video-id-row>small { grid-column:1; } }
+
+.youtube-oauth-setup { margin-top:14px; padding:10px 12px; border:1px solid rgba(145,164,190,.18); border-radius:3px; }
+.youtube-oauth-setup summary { color:#b9c7d7; cursor:pointer; font:9px "DM Mono",monospace; }
+.youtube-oauth-setup ol { margin:10px 0; padding-left:19px; color:#8d9bac; font-size:9px; line-height:1.8; }
+.youtube-oauth-setup a { display:inline-flex; align-items:center; gap:5px; color:#9ccbe4; font-size:9px; text-decoration:none; }
