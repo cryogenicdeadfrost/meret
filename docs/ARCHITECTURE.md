@@ -37,3 +37,13 @@ Parse timestamps once, preserve their original text for diagnostics, and validat
 The first statistical layer should be deterministic and testable. Advanced models arrive after baseline metrics, synthetic ground-truth fixtures, and performance tests exist.
 
 Watch history does not reliably reveal track duration, complete playback, attention, or intent. We are not making up listening minutes for the sake of a prettier number.
+
+## External catalogue enrichment
+
+Track artwork and release metadata are fetched only after a user requests a lookup for a selected track. The client queries Apple's public iTunes Search API and accepts an exact normalized title plus artist match when an artist signal is available. If no exact match is found, the UI offers provider search links instead of guessing. External metadata is kept in component memory; the Takeout export is not uploaded and no API key is required.
+
+Provider search URLs are discovery links, not identity assertions. Store links are used when the catalogue returns them. Album artwork is presented alongside links to the corresponding store item.
+
+## Playlist construction and export
+
+Custom playlists are deterministic projections of the selected event range. Strategies include latest appearance, recorded event frequency, lower-frequency tracks with artist variety, and a greedy path through observed directed transitions. The sequence strategy uses existing transition counts and does not infer musical similarity. M3U, CSV, and JSON exports are generated in the browser. No external service playlist is created and no playlist data is uploaded.
