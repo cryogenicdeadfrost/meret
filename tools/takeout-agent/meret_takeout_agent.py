@@ -35,71 +35,77 @@ def iter_json_array(stream: TextIO) -> Iterator[dict]:
     decoder = json.JSONDecoder()
     buffer = ""
     position = 0
+    eof = False
     started = False
     ended = False
-    eof = False
-    while True:
-        if not eof and len(buffer) - position < 65536:
-            chunk = stream.read(65536)
-            if chunk:
-                buffer = buffer[position:] + chunk
-                position = 0
-            else:
-                eof = True
+    needs_comma = False
+
+    def refill():
+        nonlocal buffer, position, eof
+        if position:
+            buffer = buffer[position:]
+            position = 0
+        chunk = stream.read(65536)
+        if chunk:
+            buffer += chunk
+        else:
+            eof = True
+
+    while not ended:
+        while position >= len(buffer) and not eof:
+            refill()
         while position < len(buffer) and buffer[position].isspace():
             position += 1
         if not started:
             if position >= len(buffer):
-                if eof:
-                    raise ValueError("Takeout JSON is empty or missing its array.")
-                break
+                raise ValueError("Takeout JSON is empty or missing its array.")
             if buffer[position] != "[":
                 raise ValueError("Expected a top-level JSON array.")
             position += 1
             started = True
             continue
-        if ended:
-            if position < len(buffer):
-                if buffer[position:].strip():
-                    raise ValueError("Unexpected content after the Takeout array.")
-                position = len(buffer)
-            if eof:
-                return
-            break
-        if position < len(buffer) and buffer[position] == ",":
-            position += 1
-            while position < len(buffer) and buffer[position].isspace():
-                position += 1
-        if position < len(buffer) and buffer[position] == "]":
-            position += 1
-            ended = True
-            continue
         if position >= len(buffer):
             if eof:
                 raise ValueError("Takeout JSON ended before the array was complete.")
+            continue
+        char = buffer[position]
+        if needs_comma:
+            if char == "]":
+                position += 1
+                ended = True
+                break
+            if char != ",":
+                raise ValueError("Expected a comma between Takeout records.")
+            position += 1
+            needs_comma = False
+            continue
+        if char == "]":
+            position += 1
+            ended = True
             break
+        if char == ",":
+            raise ValueError("Unexpected comma in the Takeout array.")
         try:
             record, end = decoder.raw_decode(buffer, position)
         except json.JSONDecodeError:
             if eof:
                 raise ValueError("A Takeout record contains malformed or truncated JSON.")
-            # Keep a bounded tail and refill. A single record larger than the
-            # current buffer is allowed to grow until it can be decoded.
-            if position:
-                buffer = buffer[position:]
-                position = 0
-            more = stream.read(65536)
-            if not more:
-                eof = True
-            else:
-                buffer += more
+            refill()
             continue
         if not isinstance(record, dict):
             raise ValueError("Every Takeout array entry must be a JSON object.")
         yield record
         position = end
-    if not ended:
-        raise ValueError("Takeout JSON ended before the array was complete.")
+        needs_comma = True
+
+    while True:
+        while position < len(buffer) and buffer[position].isspace():
+            position += 1
+        if position < len(buffer):
+            raise ValueError("Unexpected content after the Takeout array.")
+        if eof:
+            return
+        refill()
 
 
 def canonical_record(record: dict) -> tuple[str, str]:
@@ -140,6 +146,11 @@ class TakeoutStore:
         db = sqlite3.connect(self.database, timeout=30)
         db.execute("PRAGMA journal_mode=WAL")
         return db
+
+    def is_imported(self, source: str, checksum: str) -> bool:
+        with self.lock, self.connect() as db:
+            row = db.execute("SELECT checksum FROM imports WHERE source = ?", (source,)).fetchone()
+        return bool(row and row[0] == checksum)
 
     def import_stream(self, stream: TextIO, source: str, checksum: str) -> tuple[int, int]:
         counts: collections.Counter[str] = collections.Counter()
@@ -224,8 +235,11 @@ def file_checksum(path: Path) -> str:
 
 def import_json_file(path: Path, store: TakeoutStore):
     checksum = file_checksum(path)
+    source = str(path.resolve())
+    if store.is_imported(source, checksum):
+        return
     with path.open("r", encoding="utf-8-sig") as handle:
-        total, added = store.import_stream(handle, str(path.resolve()), checksum)
+        total, added = store.import_stream(handle, source, checksum)
     print(f"[MERET] {path.name}: {total:,} records in snapshot, {added:,} new events.")
 
 
@@ -240,12 +254,14 @@ def import_zip_file(path: Path, store: TakeoutStore):
         if not candidates:
             return False
         for info in candidates:
+            source = f"{path.resolve()}!{info.filename}"
+            if store.is_imported(source, checksum):
+                continue
             if info.file_size > MAX_ARCHIVE_BYTES:
                 raise ValueError(f"{info.filename} exceeds the 8 GiB safety limit.")
             with archive.open(info) as raw:
                 import io
                 text = io.TextIOWrapper(raw, encoding="utf-8-sig")
-                source = f"{path.resolve()}!{info.filename}"
                 total, added = store.import_stream(text, source, checksum)
                 print(f"[MERET] {path.name}: {total:,} records in snapshot, {added:,} new events.")
     return True
