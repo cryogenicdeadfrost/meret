@@ -326,7 +326,7 @@ function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readon
   const [publishResult,setPublishResult]=useState<YouTubePublishResult|null>(null);
   const [youtubeError,setYoutubeError]=useState<string|null>(null);
   const [identityReady,setIdentityReady]=useState(false);
-  useEffect(()=>{prepareGoogleIdentity().then(()=>setIdentityReady(true)).catch(()=>setIdentityReady(false));},[]);
+  useEffect(()=>{prepareGoogleIdentity().then(()=>setIdentityReady(true)).catch(error=>{setIdentityReady(false);setYoutubeError(error instanceof Error?error.message:"Google authorization library could not be loaded.");});},[]);
   const connectGoogle=async()=>{
     setGoogleBusy(true);setYoutubeError(null);setPublishResult(null);
     try{const token=await requestYouTubeAccessToken(googleClientId);setGoogleToken(token);}
