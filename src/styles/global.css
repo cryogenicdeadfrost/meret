@@ -468,3 +468,63 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
   .track-event small { grid-column:2; text-align:left; }
   .track-detail-heading { flex-direction:column; }
 }
+
+
+/* Catalogue enrichment and playlist studio */
+.track-catalogue-tools { display:grid; grid-template-columns:150px minmax(0,1fr); gap:20px; padding:18px 0; border-bottom:1px solid rgba(145,164,190,.16); }
+.catalogue-artwork { width:150px; aspect-ratio:1; overflow:hidden; border:1px solid rgba(232,189,103,.22); background:linear-gradient(145deg,#283448,#111b29 52%,#59482d); }
+.catalogue-artwork img { display:block; width:100%; height:100%; object-fit:cover; transition:transform .35s ease,filter .35s ease; }
+.catalogue-artwork:hover img { transform:scale(1.055); filter:saturate(1.08); }
+.artwork-placeholder { width:100%; height:100%; display:grid; place-content:center; justify-items:center; gap:9px; color:rgba(232,189,103,.72); }
+.artwork-placeholder span { font:8px "DM Mono",monospace; letter-spacing:.12em; }
+.catalogue-copy { min-width:0; align-self:center; }
+.catalogue-copy h4 { margin:8px 0 5px; color:#f0eee8; font-size:17px; font-weight:550; }
+.catalogue-copy p { margin:0; color:#9aa8b8; font-size:11px; line-height:1.6; }
+.catalogue-match { display:inline-block; margin-top:8px; color:#b9c9b9; font:9px "DM Mono",monospace; }
+.catalogue-actions,.provider-links { display:flex; flex-wrap:wrap; align-items:center; gap:8px 15px; margin-top:13px; }
+.catalogue-actions a,.provider-links a { display:inline-flex; align-items:center; gap:5px; color:#9ccbe4; font-size:10px; text-decoration:none; transition:color .16s ease; }
+.catalogue-actions a:hover,.provider-links a:hover { color:#f2d89f; }
+.catalogue-error { color:#e4a39a; font-size:10px; }
+.provider-links { padding:12px 0 2px; border-bottom:1px solid rgba(145,164,190,.16); }
+.provider-links>span { width:100%; color:#8295aa; font:8px "DM Mono",monospace; letter-spacing:.1em; }
+.library-details:disabled { opacity:.55; cursor:wait; }
+.playlist-builder-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:24px; padding:18px 0 24px; }
+.playlist-builder-hero h2 { margin:12px 0 8px; color:#f0eee8; font-size:clamp(28px,4.4vw,48px); font-weight:500; letter-spacing:-.055em; }
+.playlist-builder-hero h2 em { color:var(--gold); font-family:"Playfair Display",serif; font-weight:500; }
+.playlist-builder-hero p { max-width:570px; margin:0; color:#929eae; font-size:11px; line-height:1.7; }
+.playlist-builder-stamp { min-width:190px; display:grid; justify-items:end; gap:7px; color:var(--gold); }
+.playlist-builder-stamp strong { color:#eee7d9; font:11px "DM Mono",monospace; letter-spacing:.08em; }
+.playlist-builder-stamp small { color:#8292a5; font-size:9px; text-align:right; }
+.playlist-builder-controls { display:grid; grid-template-columns:minmax(180px,.8fr) minmax(280px,1.5fr) minmax(140px,.55fr); gap:12px; align-items:end; padding:14px; border:1px solid var(--line); background:rgba(255,255,255,.018); }
+.playlist-builder-controls label { display:grid; gap:7px; min-width:0; color:#8295aa; font:8px "DM Mono",monospace; letter-spacing:.08em; }
+.playlist-builder-controls input:not([type=range]),.playlist-builder-controls select { width:100%; min-width:0; min-height:38px; padding:8px 10px; color:#e4eaf2; background:#0b131e; border:1px solid rgba(145,164,190,.24); border-radius:4px; font:11px "DM Sans",sans-serif; }
+.playlist-builder-controls input[type=range] { width:100%; accent-color:var(--gold); }
+.playlist-preview { display:grid; grid-template-columns:220px minmax(0,1fr); gap:18px; margin-top:16px; padding:18px; border:1px solid var(--line); background:linear-gradient(130deg,rgba(232,189,103,.055),rgba(83,182,232,.025) 58%,rgba(255,255,255,.012)); }
+.playlist-cover { min-height:240px; display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; padding:18px; color:#f3e8d2; background:radial-gradient(circle at 75% 22%,rgba(232,189,103,.28),transparent 34%),linear-gradient(145deg,#283448,#111a28 58%,#59482d); border:1px solid rgba(232,189,103,.22); }
+.playlist-cover>span,.playlist-cover small { color:#c1b18e; font:8px "DM Mono",monospace; letter-spacing:.1em; }
+.playlist-cover>svg { color:#e8bd67; filter:drop-shadow(0 5px 16px rgba(0,0,0,.25)); }
+.playlist-cover strong { max-width:100%; overflow-wrap:anywhere; color:#f5eee2; font-family:"Playfair Display",serif; font-size:24px; font-weight:500; line-height:1.08; }
+.playlist-preview-list { min-width:0; }
+.playlist-preview-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:12px; }
+.playlist-preview-head h3 { margin:6px 0 0; color:#f0eee8; font-size:18px; font-weight:500; }
+.playlist-export { display:flex; flex-wrap:wrap; gap:6px; }
+.playlist-export button { padding:7px 10px; color:#d7c59f; background:rgba(232,189,103,.06); border:1px solid rgba(232,189,103,.24); border-radius:3px; cursor:pointer; font:8px "DM Mono",monospace; transition:background .16s ease,border-color .16s ease; }
+.playlist-export button:hover:not(:disabled) { background:rgba(232,189,103,.14); border-color:rgba(232,189,103,.5); }
+.playlist-export button:disabled { opacity:.35; cursor:not-allowed; }
+.generated-track { grid-template-columns:28px minmax(0,1fr) auto 28px; }
+.generated-date { color:#8090a2; font:8px "DM Mono",monospace; white-space:nowrap; }
+.playlist-export-note { margin:12px 0 24px; color:#8795a7; font-size:10px; line-height:1.65; }
+.session-mixes-heading { margin-top:24px; }
+@media(max-width:760px) {
+  .track-catalogue-tools { grid-template-columns:100px minmax(0,1fr); gap:13px; }
+  .catalogue-artwork { width:100px; }
+  .playlist-builder-hero { align-items:flex-start; flex-direction:column; }
+  .playlist-builder-stamp { justify-items:start; }
+  .playlist-builder-stamp small { text-align:left; }
+  .playlist-builder-controls { grid-template-columns:1fr; }
+  .playlist-preview { grid-template-columns:1fr; }
+  .playlist-cover { min-height:180px; }
+  .playlist-preview-head { align-items:flex-start; flex-direction:column; }
+  .generated-track { grid-template-columns:24px minmax(0,1fr) 28px; }
+  .generated-date { display:none; }
+}
