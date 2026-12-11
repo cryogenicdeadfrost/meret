@@ -50,7 +50,14 @@
 - [ ] PNG / SVG / PDF export
 - [ ] Privacy review before sharing
 
-## M8 — External integrations\n- [x] Official YouTube playlist publishing with user-authorized OAuth\n- [x] Local Takeout watcher and multiplicity-aware snapshot merge\n- [ ] Track resolver with candidate review for records missing original video IDs\n- [ ] Spotify playlist publishing adapter\n- [ ] Optional backend OAuth authorization-code flow for refreshable credentials\n\n## M7 — Polish
+## M8 — External integrations
+- [x] Official YouTube playlist publishing with user-authorized OAuth
+- [x] Local Takeout watcher and multiplicity-aware snapshot merge
+- [ ] Track resolver with candidate review for records missing original video IDs
+- [ ] Spotify playlist publishing adapter
+- [ ] Optional backend OAuth authorization-code flow for refreshable credentials
+
+## M7 — Polish
 - [ ] Accessibility and keyboard navigation
 - [ ] Mobile layouts
 - [ ] Performance budgets and regression benchmarks
