@@ -49,7 +49,16 @@ export function buildCustomPlaylist(
       const to = canonicalKey(edge.second);
       edgeCounts.set(`${from}\u0001${to}`, (edgeCounts.get(`${from}\u0001${to}`) ?? 0) + edge.count);
     }
-    const start = [...rows].sort((a, b) => b.latestMs - a.latestMs)[0];
+    const outgoing = new Map<string, number>();
+    for (const [pair, count] of edgeCounts) {
+      const separator = pair.indexOf("\\u0001");
+      if (separator < 0) continue;
+      const from = pair.slice(0, separator);
+      outgoing.set(from, (outgoing.get(from) ?? 0) + count);
+    }
+    const start = [...rows].sort((a, b) =>
+      (outgoing.get(b.key) ?? 0) - (outgoing.get(a.key) ?? 0) || b.latestMs - a.latestMs
+    )[0];
     if (!start) return [];
     const ordered = [start];
     const used = new Set([start.key]);
