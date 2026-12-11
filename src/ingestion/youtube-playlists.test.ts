@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { publishYouTubePlaylist } from "./youtube-playlists";
+import { extractYouTubeVideoId, publishYouTubePlaylist } from "./youtube-playlists";
 import type { PlaylistCandidate } from "./playlist-builder";
 
 function candidate(track: string, videoId: string | null): PlaylistCandidate {
@@ -13,6 +13,21 @@ function candidate(track: string, videoId: string | null): PlaylistCandidate {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("YouTube video ID resolution", () => {
+  it("accepts bare IDs and supported YouTube URLs", () => {
+    expect(extractYouTubeVideoId("abcdefghijk")).toBe("abcdefghijk");
+    expect(extractYouTubeVideoId("https://music.youtube.com/watch?v=abcdefghijk")).toBe("abcdefghijk");
+    expect(extractYouTubeVideoId("https://youtu.be/abcdefghijk")).toBe("abcdefghijk");
+    expect(extractYouTubeVideoId("https://www.youtube.com/shorts/abcdefghijk")).toBe("abcdefghijk");
+  });
+
+  it("rejects malformed IDs and non-YouTube hosts", () => {
+    expect(extractYouTubeVideoId("not-a-video-id")).toBeNull();
+    expect(extractYouTubeVideoId("https://evil.example/watch?v=abcdefghijk")).toBeNull();
+    expect(extractYouTubeVideoId("https://youtube.com/watch?v=short")).toBeNull();
+  });
+});
 
 describe("YouTube playlist publishing", () => {
   it("creates a private playlist and inserts each unique original video ID", async () => {
