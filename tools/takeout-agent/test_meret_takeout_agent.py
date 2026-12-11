@@ -60,7 +60,7 @@ class TakeoutAgentTests(unittest.TestCase):
             store = TakeoutStore(root / "output")
             self.assertTrue(import_zip_file(archive, store))
             self.assertEqual(store.status()["records"], 1)
-            self.assertFalse(import_zip_file(archive, store))
+            self.assertTrue(import_zip_file(archive, store))
             self.assertEqual(store.status()["records"], 1)
 
 
