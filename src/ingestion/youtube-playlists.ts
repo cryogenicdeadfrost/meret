@@ -136,6 +136,7 @@ export async function publishYouTubePlaylist(
   });
   if (!created.id) throw new Error("YouTube created a response without a playlist ID.");
   let added = 0;
+  let attempted = 0;
   const failed: { title: string; reason: string }[] = [];
   for (const candidate of unique) {
     try {
@@ -152,7 +153,8 @@ export async function publishYouTubePlaylist(
         reason: error instanceof Error ? error.message : "Unknown YouTube API error",
       });
     }
-    attempted += 1;\n    onProgress?.(attempted, unique.length);
+    attempted += 1;
+    onProgress?.(attempted, unique.length);
   }
   return {
     playlistId: created.id,
