@@ -24,8 +24,8 @@ describe("custom playlist builder", () => {
 
   it("follows observed directed transitions without repeating a track", () => {
     const pairs = [
-      { first: event("A", 1), second: event("B", 2), count: 4, medianGapMs: 1, sameHourCount: 0 },
-      { first: event("B", 2), second: event("C", 3), count: 3, medianGapMs: 1, sameHourCount: 0 },
+      { first: event("A", 1), second: event("B", 2, "Other"), count: 4, medianGapMs: 1, sameHourCount: 0 },
+      { first: event("B", 2, "Other"), second: event("C", 4, "Third"), count: 3, medianGapMs: 1, sameHourCount: 0 },
     ] satisfies TrackPair[];
     const rows = buildCustomPlaylist(events, "sequence", 4, pairs);
     expect(rows.map(row => row.track.track)).toEqual(["A", "B", "C"]);
