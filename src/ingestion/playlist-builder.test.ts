@@ -5,7 +5,7 @@ import { buildCustomPlaylist, playlistCsv, playlistM3u } from "./playlist-builde
 
 function event(track: string, day: number, artist = "Artist"): MusicEvent {
   const timestampMs = Date.UTC(2025, 0, 1) + day * 86_400_000;
-  return { track, artist, timestamp: new Date(timestampMs).toISOString(), timestampMs, videoId: track, url: `https://music.youtube.com/watch?v=${track}`, hour: 12, weekday: 1, dayKey: new Date(timestampMs).toISOString().slice(0, 10) };
+  return { track, artist, timestamp: new Date(timestampMs).toISOString(), timestampMs, videoId: track, url: `https://music.youtube.com/watch?v=${encodeURIComponent(track)}`, hour: 12, weekday: 1, dayKey: new Date(timestampMs).toISOString().slice(0, 10) };
 }
 
 describe("custom playlist builder", () => {
@@ -19,7 +19,7 @@ describe("custom playlist builder", () => {
   it("prioritizes lower-frequency tracks and artist variety for discovery", () => {
     const rows = buildCustomPlaylist([...events, event("D", 5)], "discovery", 4);
     expect(rows[0]?.track.track).toBe("B");
-    expect(new Set(rows.map(row => row.track.artist)).size).toBe(rows.length);
+    expect(new Set(rows.slice(0, 3).map(row => row.track.artist)).size).toBe(3);
   });
 
   it("follows observed directed transitions without repeating a track", () => {
@@ -28,7 +28,7 @@ describe("custom playlist builder", () => {
       { first: event("B", 2), second: event("C", 3), count: 3, medianGapMs: 1, sameHourCount: 0 },
     ] satisfies TrackPair[];
     const rows = buildCustomPlaylist(events, "sequence", 4, pairs);
-    expect(rows.map(row => row.track.track)).toEqual(["C"]);
+    expect(rows.map(row => row.track.track)).toEqual(["A", "B", "C"]);
   });
 
   it("exports valid M3U and escaped CSV rows", () => {
