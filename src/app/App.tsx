@@ -333,6 +333,12 @@ function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readon
     catch(error){setYoutubeError(error instanceof Error?error.message:"Google authorization failed.");}
     finally{setGoogleBusy(false);}
   };
+  const generated=useMemo(()=>buildCustomPlaylist(events,strategy,limit,music.transitions),[events,strategy,limit,music.transitions]);
+  const publishTracks=useMemo(()=>generated.map(item=>{
+    const manualId=extractYouTubeVideoId(manualVideoIds[item.key]??"");
+    return manualId?{...item,track:{...item.track,videoId:manualId,url:`https://music.youtube.com/watch?v=${manualId}`}}:item;
+  }),[generated,manualVideoIds]);
+  const unresolvedTracks=generated.filter(item=>!item.track.videoId&&!extractYouTubeVideoId(manualVideoIds[item.key]??""));
   const publishToYouTube=async()=>{
     if(!googleToken)return;
     setPublishBusy(true);setPublishProgress(0);setYoutubeError(null);setPublishResult(null);
@@ -342,12 +348,7 @@ function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readon
     }catch(error){setYoutubeError(error instanceof Error?error.message:"Playlist publishing failed.");}
     finally{setPublishBusy(false);}
   };
-  const generated=useMemo(()=>buildCustomPlaylist(events,strategy,limit,music.transitions),[events,strategy,limit,music.transitions]);
-  const publishTracks=useMemo(()=>generated.map(item=>{
-    const manualId=extractYouTubeVideoId(manualVideoIds[item.key]??"");
-    return manualId?{...item,track:{...item.track,videoId:manualId,url:`https://music.youtube.com/watch?v=${manualId}`}}:item;
-  }),[generated,manualVideoIds]);
-  const unresolvedTracks=generated.filter(item=>!item.track.videoId);
+
   const download=(format:"m3u"|"csv"|"json")=>{
     const content=format==="m3u"?playlistM3u(title,generated):format==="csv"?playlistCsv(generated):JSON.stringify({name:title,strategy,tracks:generated.map((item,index)=>({position:index+1,title:item.track.track,artist:item.track.artist,recordedEvents:item.count,latestEvent:new Date(item.latestMs).toISOString(),youtubeMusicUrl:item.track.url}))},null,2);
     const blob=new Blob([content],{type:format==="m3u"?"audio/x-mpegurl":format==="csv"?"text/csv":"application/json"});
@@ -390,7 +391,7 @@ function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readon
       <div className="youtube-publish-actions">
         <button type="button" className="library-details" onClick={connectGoogle} disabled={googleBusy||!identityReady||!googleClientId.trim()}>{googleBusy?"Waiting for Google…":googleToken?"Reconnect Google account":"Connect Google account"}</button>
         <span className={googleToken?"google-connected":"google-disconnected"}>{googleToken?"Authorised for this tab only":"No Google account connected"}</span>
-        <button type="button" className="youtube-publish-button" onClick={publishToYouTube} disabled={!googleToken||!generated.length||publishBusy}>{publishBusy?"Publishing…":"Create private YouTube playlist"}</button>
+        <button type="button" className="youtube-publish-button" onClick={publishToYouTube} disabled={!googleToken||!publishTracks.some(item=>item.track.videoId)||publishBusy}>{publishBusy?"Publishing…":"Create private YouTube playlist"}</button>
       </div>
       <p className="youtube-publish-note">Publishing uses the original video IDs in Takeout. Tracks without an original or manually reviewed ID are skipped. Duplicate video IDs are added once. A successful YouTube playlist is accessible in YouTube Music when the video is available there. This is not a private YouTube Music-only API.</p>
       {publishBusy&&<div className="progress-wrap"><div className="progress-track"><div className="progress-fill" style={{width:`${publishProgress}%`}}/></div><div className="progress-meta"><span>Sending playlist items</span><span>{publishProgress.toFixed(0)}%</span></div></div>}
