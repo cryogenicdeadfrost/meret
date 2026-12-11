@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -39,6 +40,7 @@ def iter_json_array(stream: TextIO) -> Iterator[dict]:
     started = False
     ended = False
     needs_comma = False
+    after_comma = False
 
     def refill():
         nonlocal buffer, position, eof
@@ -71,6 +73,8 @@ def iter_json_array(stream: TextIO) -> Iterator[dict]:
         char = buffer[position]
         if needs_comma:
             if char == "]":
+                if after_comma:
+                    raise ValueError("Trailing comma in the Takeout array.")
                 position += 1
                 ended = True
                 break
@@ -78,8 +82,11 @@ def iter_json_array(stream: TextIO) -> Iterator[dict]:
                 raise ValueError("Expected a comma between Takeout records.")
             position += 1
             needs_comma = False
+            after_comma = True
             continue
         if char == "]":
+            if after_comma:
+                raise ValueError("Trailing comma in the Takeout array.")
             position += 1
             ended = True
             break
@@ -97,6 +104,7 @@ def iter_json_array(stream: TextIO) -> Iterator[dict]:
         yield record
         position = end
         needs_comma = True
+        after_comma = False
 
     while True:
         while position < len(buffer) and buffer[position].isspace():
@@ -123,7 +131,7 @@ class TakeoutStore:
         self.database = output / "meret-history.sqlite3"
         self.export = output / "watch-history.merged.json"
         self.lock = threading.RLock()
-        with self.connect() as db:
+        with self.session() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS events (
                     fingerprint TEXT NOT NULL,
@@ -146,6 +154,15 @@ class TakeoutStore:
         db = sqlite3.connect(self.database, timeout=30)
         db.execute("PRAGMA journal_mode=WAL")
         return db
+
+    @contextmanager
+    def session(self):
+        db = self.connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def is_imported(self, source: str, checksum: str) -> bool:
         with self.lock, self.connect() as db:
