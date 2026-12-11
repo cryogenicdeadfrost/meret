@@ -284,18 +284,25 @@ def import_zip_file(path: Path, store: TakeoutStore):
     return True
 
 
-def scan_once(watch: Path, store: TakeoutStore):
+def scan_once(watch: Path, store: TakeoutStore, signatures: dict[str, tuple[int, int]] | None = None):
     if not watch.exists():
         print(f"[MERET] Waiting for watch folder: {watch}")
         return
     files = sorted(p for p in watch.rglob("*") if p.is_file()
                    and (p.suffix.lower() == ".zip" or p.name.lower() == "watch-history.json"))
+    cache = signatures if signatures is not None else {}
     for path in files:
         try:
+            stat = path.stat()
+            signature = (stat.st_size, stat.st_mtime_ns)
+            key = str(path.resolve())
+            if cache.get(key) == signature:
+                continue
             if path.suffix.lower() == ".zip":
                 import_zip_file(path, store)
             else:
                 import_json_file(path, store)
+            cache[key] = signature
         except (OSError, ValueError, zipfile.BadZipFile) as error:
             print(f"[MERET] Skipped {path}: {error}", file=sys.stderr)
 
@@ -381,7 +388,8 @@ def main():
     print(f"[MERET] Agent token (paste into MERET settings): {token}")
     print(f"[MERET] API: http://127.0.0.1:{args.port}")
     print("[MERET] Import is incremental and multiplicity-aware. Ctrl+C stops the agent.")
-    scan_once(watch, store)
+    signatures: dict[str, tuple[int, int]] = {}
+    scan_once(watch, store, signatures)
 
     class Handler(AgentHandler):
         pass
@@ -395,7 +403,7 @@ def main():
     try:
         while True:
             time.sleep(args.interval)
-            scan_once(watch, store)
+            scan_once(watch, store, signatures)
     except KeyboardInterrupt:
         print("\n[MERET] Stopping.")
     finally:
