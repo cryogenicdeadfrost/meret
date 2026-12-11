@@ -48,11 +48,13 @@ async function loadGoogleIdentity(): Promise<void> {
   if (!window.google?.accounts.oauth2) throw new Error("Google Identity Services is unavailable.");
 }
 
-export async function requestYouTubeAccessToken(clientId: string): Promise<string> {
+export function prepareGoogleIdentity(): Promise<void> { return loadGoogleIdentity(); }
+
+export function requestYouTubeAccessToken(clientId: string): Promise<string> {
   if (!clientId.trim().endsWith(".apps.googleusercontent.com")) {
     throw new Error("Enter a valid Google OAuth web client ID.");
   }
-  await loadGoogleIdentity();
+  if (!window.google?.accounts.oauth2) return loadGoogleIdentity().then(() => requestYouTubeAccessToken(clientId));
   return new Promise((resolve, reject) => {
     const client = window.google?.accounts.oauth2.initTokenClient({
       client_id: clientId.trim(),
