@@ -12,7 +12,7 @@ The name comes from Meret, an Egyptian figure associated with music. The project
 - Builds a searchable track catalogue with artist filtering, event counts, latest appearance, and external music-provider search links.
 - Offers optional Apple Music catalogue lookup for selected tracks, including matched album artwork, album links, artist links, and track links.
 - Builds custom playlists from recent appearances, recorded frequency, lower-frequency discovery with artist variety, or observed track transitions.
-- Exports generated playlists as M3U, CSV, or JSON without uploading the imported history.
+- Exports generated playlists as M3U, CSV, or JSON without uploading the imported history.\n- Publishes private YouTube playlists through the official YouTube Data API after explicit Google OAuth consent, preserving original video IDs.\n- Includes an optional Windows companion agent that watches a local Takeout/Google Drive sync folder, merges snapshots incrementally, and exposes a token-protected loopback import endpoint.
 - Shows artist catalogues, track-level frequency, first and last appearances, and hourly activity.
 - Measures repeat events and return intervals while preserving repeated records.
 - Mines adjacent-track transitions and short-session co-occurrences.
@@ -57,7 +57,7 @@ Forecast scores are relative rankings, not calibrated probabilities. The evaluat
 
 ## Data handling
 
-The import is processed in the browser and passed to a local Web Worker. There is no MERET upload endpoint. The project does not need your personal export to build or test.
+The browser import is processed in a local Web Worker. There is no MERET upload endpoint. The optional local Takeout agent stores its SQLite ledger, merged JSON, and bearer token on the user’s computer and binds its API to 127.0.0.1. Google OAuth access tokens for YouTube playlist publishing remain in memory for the current page session and are not written to local storage. The optional Apple catalogue lookup sends only the selected track query to Apple. The project does not need your personal export to build or test.\n\nSee [the local Takeout agent guide](docs/TAKEOUT_AGENT.md) for automatic folder ingestion and Windows Task Scheduler setup. Google Takeout currently offers scheduled exports every two months for one year, not daily YouTube watch-history exports. The local agent scans every 60 seconds while running and imports a new snapshot when it appears.
 
 Do not commit Takeout exports, personal event logs, or derived personal datasets. Use synthetic fixtures for tests and bug reports. The repository's ignore rules cover common export and private-data paths, but check staged files before every commit.
 
@@ -77,7 +77,7 @@ Do not commit Takeout exports, personal event logs, or derived personal datasets
 
 Takeout does not contain enough information to infer completed plays, listening duration, skips, exposure, audio embeddings, or the reason a track was selected. It is also a single-user history, not a population dataset. Methods that need those signals are documented as future work rather than approximated with unrelated fields.
 
-Artist metadata can be incomplete. Title cleanup and artist/title grouping are heuristic. Results should be read as analysis of the exported records, not as a definitive account of a person's musical preferences. External catalogue matches are optional and can be missing or ambiguous. MERET requires an exact title and, when available, artist match before showing Apple catalogue artwork. Provider search links are searches, not confirmed track identities. Playlist exports are files for compatible players and do not create playlists inside Spotify, Apple Music, or YouTube Music.
+Artist metadata can be incomplete. Title cleanup and artist/title grouping are heuristic. Results should be read as analysis of the exported records, not as a definitive account of a person's musical preferences. External catalogue matches are optional and can be missing or ambiguous. MERET requires an exact title and, when available, artist match before showing Apple catalogue artwork. Provider search links are searches, not confirmed track identities. Playlist exports are files for compatible players. The optional YouTube publisher creates a private YouTube playlist using original video IDs. YouTube Music may surface that playlist under the same Google account, but item availability depends on the underlying YouTube video and is not guaranteed for every track. Spotify and Apple Music publishing are not yet implemented. Missing video IDs are skipped rather than guessed.
 
 ## License
 
