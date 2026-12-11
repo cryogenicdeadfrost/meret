@@ -303,7 +303,7 @@ def scan_once(watch: Path, store: TakeoutStore, signatures: dict[str, tuple[int,
             else:
                 import_json_file(path, store)
             cache[key] = signature
-        except (OSError, ValueError, zipfile.BadZipFile) as error:
+        except Exception as error:
             print(f"[MERET] Skipped {path}: {error}", file=sys.stderr)
 
 
