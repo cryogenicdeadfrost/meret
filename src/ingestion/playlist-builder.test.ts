@@ -42,6 +42,6 @@ describe("custom playlist builder", () => {
     expect(buildCustomPlaylist([], "recent", 10)).toEqual([]);
     expect(buildCustomPlaylist(events, "recent", 0)).toEqual([]);
     expect(buildCustomPlaylist(events, "sequence", 10)).toEqual([]);
-    expect(buildCustomPlaylist(events, "sequence", 0, [{ first: events[0]!, second: events[1]!, count: 1, medianGapMs: 1, sameHourCount: 0 }])).toEqual([]);
+    expect(buildCustomPlaylist(events, "sequence", 0, [{ first: event("A", 1), second: event("B", 2), count: 1, medianGapMs: 1, sameHourCount: 0 }])).toEqual([]);
   });
 });
