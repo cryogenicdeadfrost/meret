@@ -65,7 +65,7 @@ export async function findStoreMetadata(
   endpoint.searchParams.set("limit", "10");
   endpoint.searchParams.set("country", "FR");
 
-  const response = await fetch(endpoint, { signal, headers: { Accept: "application/json" } });
+  const response = await fetch(endpoint, { ...(signal ? { signal } : {}), headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`Catalogue lookup failed (${response.status}).`);
   const payload = await response.json() as ITunesResponse;
   const targetTrack = normalize(track);
