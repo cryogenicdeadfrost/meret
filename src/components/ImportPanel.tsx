@@ -17,6 +17,10 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
   const [progress, setProgress] = useState(0);
   const [records, setRecords] = useState(0);
   const [scope, setScope] = useState<ImportScope>("all");
+  const [agentUrl, setAgentUrl] = useState("http://127.0.0.1:8765");
+  const [agentToken, setAgentToken] = useState("");
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentStatus, setAgentStatus] = useState<string | null>(null);
 
   useEffect(() => () => workerRef.current?.terminate(), []);
 
