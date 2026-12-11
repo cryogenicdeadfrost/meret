@@ -4,10 +4,14 @@ import sys
 import tempfile
 import unittest
 import zipfile
+import threading
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from meret_takeout_agent import TakeoutStore, import_zip_file, iter_json_array
+from meret_takeout_agent import AgentHandler, DEFAULT_ORIGINS, TakeoutStore, import_zip_file, iter_json_array
 
 
 class SmallChunkReader(io.StringIO):
@@ -49,6 +53,48 @@ class TakeoutAgentTests(unittest.TestCase):
             self.assertEqual(store.status()["records"], 2)
             exported = json.loads(store.export.read_text(encoding="utf-8"))
             self.assertEqual(len(exported), 2)
+
+
+    def test_loopback_api_requires_token_and_serves_merged_history(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = TakeoutStore(Path(directory))
+            event = {"title": "Local", "time": "2025-01-01T00:00:00Z"}
+            store.import_stream(io.StringIO(json.dumps([event])), "local", "hash")
+            class Handler(AgentHandler):
+                pass
+            Handler.store = store
+            Handler.token = "unit-test-token"
+            Handler.origins = DEFAULT_ORIGINS
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_port}"
+            try:
+                status_request = Request(base + "/api/status", headers={
+                    "Authorization": "Bearer unit-test-token",
+                    "Origin": "http://localhost:5173",
+                })
+                with urlopen(status_request, timeout=3) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), "http://localhost:5173")
+                    self.assertEqual(json.loads(response.read())["records"], 1)
+                history_request = Request(base + "/api/history", headers={"Authorization": "Bearer unit-test-token"})
+                with urlopen(history_request, timeout=3) as response:
+                    self.assertEqual(json.loads(response.read()), [event])
+                with self.assertRaises(HTTPError) as denied:
+                    urlopen(base + "/api/status", timeout=3)
+                self.assertEqual(denied.exception.code, 401)
+                hostile = Request(base + "/api/status", headers={
+                    "Authorization": "Bearer unit-test-token",
+                    "Origin": "https://attacker.example",
+                })
+                with self.assertRaises(HTTPError) as blocked:
+                    urlopen(hostile, timeout=3)
+                self.assertEqual(blocked.exception.code, 403)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=3)
 
     def test_reads_watch_history_from_takeout_zip(self):
         with tempfile.TemporaryDirectory() as directory:
