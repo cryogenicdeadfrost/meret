@@ -61,7 +61,7 @@ Forecast scores are relative rankings, not calibrated probabilities. The evaluat
 
 The browser import is processed in a local Web Worker. There is no MERET upload endpoint. The optional local Takeout agent stores its SQLite ledger, merged JSON, and bearer token on the user’s computer and binds its API to 127.0.0.1. Google OAuth access tokens for YouTube playlist publishing remain in memory for the current page session and are not written to local storage. The optional Apple catalogue lookup sends only the selected track query to Apple. The project does not need your personal export to build or test.
 
-See [the local Takeout agent guide](docs/TAKEOUT_AGENT.md) for automatic folder ingestion and Windows Task Scheduler setup. Google Takeout currently offers scheduled exports every two months for one year, not daily YouTube watch-history exports. The local agent scans every 60 seconds while running and imports a new snapshot when it appears.
+See [the local Takeout agent guide](docs/TAKEOUT_AGENT.md) for automatic folder ingestion and Windows Task Scheduler setup, and [the YouTube publishing guide](docs/YOUTUBE_PUBLISHING.md) for Google OAuth configuration. Google Takeout currently offers scheduled exports every two months for one year, not daily YouTube watch-history exports. The local agent scans every 60 seconds while running and imports a new snapshot when it appears.
 
 Do not commit Takeout exports, personal event logs, or derived personal datasets. Use synthetic fixtures for tests and bug reports. The repository's ignore rules cover common export and private-data paths, but check staged files before every commit.
 
