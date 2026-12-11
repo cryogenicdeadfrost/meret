@@ -528,3 +528,8 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
   .generated-track { grid-template-columns:24px minmax(0,1fr) 28px; }
   .generated-date { display:none; }
 }
+
+.artist-provider-links { display:flex; flex-wrap:wrap; align-items:center; gap:9px 16px; padding:0 0 18px; border-bottom:1px solid rgba(145,164,190,.16); }
+.artist-provider-links>span { width:100%; color:#8295aa; font:8px "DM Mono",monospace; letter-spacing:.1em; }
+.artist-provider-links a { display:inline-flex; align-items:center; gap:5px; color:#9ccbe4; font-size:10px; text-decoration:none; transition:color .16s ease; }
+.artist-provider-links a:hover { color:#f2d89f; }
