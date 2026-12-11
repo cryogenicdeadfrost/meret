@@ -1,4 +1,4 @@
-import { FileJson, LoaderCircle, UploadCloud } from "lucide-react";
+import { Activity, FileJson, LoaderCircle, UploadCloud } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ImportScope } from "../types/takeout";
 import type { ImportSummary } from "../types/analysis";
@@ -17,6 +17,10 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
   const [progress, setProgress] = useState(0);
   const [records, setRecords] = useState(0);
   const [scope, setScope] = useState<ImportScope>("all");
+  const [agentUrl, setAgentUrl] = useState("http://127.0.0.1:8765");
+  const [agentToken, setAgentToken] = useState("");
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentStatus, setAgentStatus] = useState<string | null>(null);
 
   useEffect(() => () => workerRef.current?.terminate(), []);
 
@@ -64,6 +68,34 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
     worker.postMessage({ file, scope });
   }
 
+  async function importFromAgent() {
+    setError(null);
+    setAgentStatus(null);
+    if (!agentToken.trim()) {
+      setError("Paste the local agent token from agent-token.txt.");
+      return;
+    }
+    const base = agentUrl.trim().replace(/\/$/, "");
+    setAgentBusy(true);
+    try {
+      const headers = { Authorization: `Bearer ${agentToken.trim()}` };
+      const statusResponse = await fetch(`${base}/api/status`, { headers });
+      if (!statusResponse.ok) throw new Error(statusResponse.status === 401 ? "The local agent token was rejected." : `Local agent returned ${statusResponse.status}.`);
+      const status = await statusResponse.json() as { records: number; snapshots: number; lastImport: string | null };
+      if (!status.records) throw new Error("The local agent has no imported history yet. Add a Takeout ZIP or watch-history.json to its watched folder.");
+      const historyResponse = await fetch(`${base}/api/history`, { headers });
+      if (!historyResponse.ok) throw new Error(`Could not read the merged history (${historyResponse.status}).`);
+      const blob = await historyResponse.blob();
+      if (!blob.size) throw new Error("The local agent returned an empty history file.");
+      setAgentStatus(`${status.records.toLocaleString()} events · ${status.snapshots} snapshots · imported locally`);
+      handleFile(new File([blob], "watch-history.json", { type: "application/json" }));
+    } catch (agentError) {
+      setError(agentError instanceof Error ? agentError.message : "Could not connect to the local Takeout agent.");
+    } finally {
+      setAgentBusy(false);
+    }
+  }
+
   return (
     <div className="import-wrap">
       <input ref={inputRef} className="visually-hidden" type="file" accept=".json,application/json" disabled={busy}
@@ -93,6 +125,17 @@ export function ImportPanel({ onImported }: ImportPanelProps) {
         </div>
       )}
       <div className="import-caption"><FileJson size={14} /> Google Takeout · watch-history.json</div>
+      <details className="local-agent-connect">
+        <summary>Connect automatic Takeout folder</summary>
+        <p>Run the MERET local agent on this computer, then connect to its loopback address. Your archive stays on this device.</p>
+        <label>LOCAL AGENT ADDRESS<input value={agentUrl} onChange={event => setAgentUrl(event.target.value)} spellCheck={false}/></label>
+        <label>LOCAL AGENT TOKEN<input type="password" value={agentToken} onChange={event => setAgentToken(event.target.value)} autoComplete="off" placeholder="Paste from agent-token.txt"/></label>
+        <button type="button" className="agent-import-button" onClick={importFromAgent} disabled={busy || agentBusy}>
+          {agentBusy ? <LoaderCircle className="spin" size={15}/> : <Activity size={15}/>}
+          {agentBusy ? "Connecting to local agent…" : "Import latest merged history"}
+        </button>
+        {agentStatus && <p className="agent-status">{agentStatus}</p>}
+      </details>
       {error && <p className="error-message" role="alert">{error}</p>}
     </div>
   );

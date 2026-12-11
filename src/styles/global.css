@@ -533,3 +533,49 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
 .artist-provider-links>span { width:100%; color:#8295aa; font:8px "DM Mono",monospace; letter-spacing:.1em; }
 .artist-provider-links a { display:inline-flex; align-items:center; gap:5px; color:#9ccbe4; font-size:10px; text-decoration:none; transition:color .16s ease; }
 .artist-provider-links a:hover { color:#f2d89f; }
+
+.local-agent-connect { margin-top:14px; padding:12px 13px; border:1px solid rgba(145,164,190,.18); border-radius:4px; background:rgba(255,255,255,.018); text-align:left; }
+.local-agent-connect summary { color:#c7d2df; cursor:pointer; font:10px "DM Mono",monospace; letter-spacing:.04em; }
+.local-agent-connect>p { color:#8795a7; font-size:10px; line-height:1.6; }
+.local-agent-connect label { display:grid; gap:5px; margin-top:10px; color:#8295aa; font:8px "DM Mono",monospace; letter-spacing:.08em; }
+.local-agent-connect input { width:100%; min-width:0; min-height:36px; padding:8px 10px; color:#e4eaf2; background:#0b131e; border:1px solid rgba(145,164,190,.24); border-radius:3px; font:11px "DM Sans",sans-serif; }
+.agent-import-button { display:inline-flex; align-items:center; gap:8px; margin-top:12px; padding:9px 12px; color:#d7c59f; background:rgba(232,189,103,.07); border:1px solid rgba(232,189,103,.25); border-radius:3px; cursor:pointer; font:9px "DM Mono",monospace; }
+.agent-import-button:disabled { opacity:.5; cursor:wait; }
+.agent-status { color:#a6d2b1!important; }
+.youtube-publish-panel { margin:18px 0 14px; padding:18px; border:1px solid rgba(232,189,103,.24); background:linear-gradient(135deg,rgba(232,189,103,.055),rgba(83,182,232,.025)); }
+.youtube-publish-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:18px; }
+.youtube-publish-heading h3 { margin:7px 0 6px; color:#f0eee8; font-size:20px; font-weight:500; }
+.youtube-publish-heading p,.youtube-publish-note { max-width:620px; margin:0; color:#8998aa; font-size:10px; line-height:1.65; }
+.youtube-publish-mark { display:grid; justify-items:center; gap:6px; color:#e8bd67; }
+.youtube-publish-mark span { font:7px "DM Mono",monospace; letter-spacing:.08em; }
+.google-client-field { display:grid; gap:7px; margin-top:16px; color:#8295aa; font:8px "DM Mono",monospace; letter-spacing:.08em; }
+.google-client-field input { width:100%; min-height:38px; padding:8px 10px; color:#e4eaf2; background:#0b131e; border:1px solid rgba(145,164,190,.24); border-radius:3px; font:11px "DM Sans",sans-serif; }
+.youtube-publish-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.youtube-publish-actions button { min-height:35px; padding:8px 12px; border-radius:3px; cursor:pointer; font:9px "DM Mono",monospace; }
+.youtube-publish-actions button:disabled { opacity:.45; cursor:not-allowed; }
+.youtube-publish-actions .youtube-publish-button { color:#101820; background:#e8bd67; border:1px solid #e8bd67; }
+.google-connected,.google-disconnected { color:#9bb4a4; font-size:9px; }
+.google-disconnected { color:#8998aa; }
+.youtube-publish-note { margin-top:12px; }
+.youtube-publish-result { display:grid; gap:7px; margin-top:14px; padding:12px; border:1px solid rgba(91,177,128,.25); background:rgba(91,177,128,.055); }
+.youtube-publish-result strong { color:#c5e1ce; font-size:12px; }
+.youtube-publish-result a { display:inline-flex; align-items:center; gap:5px; width:max-content; color:#9ccbe4; font-size:10px; text-decoration:none; }
+.youtube-publish-result small { color:#91a1b1; font-size:9px; overflow-wrap:anywhere; }
+@media(max-width:600px) { .youtube-publish-panel { padding:13px; } .youtube-publish-heading { flex-direction:column; } .youtube-publish-mark { display:none; } }
+
+.video-id-resolver { display:grid; gap:12px; margin:16px 0; padding:16px; border:1px solid rgba(145,164,190,.2); background:rgba(255,255,255,.018); }
+.video-id-resolver h3 { margin:7px 0 5px; color:#f0eee8; font-size:16px; font-weight:500; }
+.video-id-resolver>div>p { max-width:650px; margin:0; color:#8998aa; font-size:10px; line-height:1.6; }
+.video-id-row { display:grid; grid-template-columns:minmax(130px,1fr) auto minmax(180px,1fr); align-items:center; gap:7px 12px; padding-top:10px; border-top:1px solid rgba(145,164,190,.12); }
+.video-id-row>span { display:grid; gap:4px; min-width:0; }
+.video-id-row strong { color:#e7eaf0; font-size:10px; overflow-wrap:anywhere; }
+.video-id-row small { color:#8494a7; font-size:8px; }
+.video-id-row a { display:inline-flex; align-items:center; gap:5px; color:#9ccbe4; font-size:9px; text-decoration:none; white-space:nowrap; }
+.video-id-row input { min-width:0; min-height:32px; padding:7px 9px; color:#e4eaf2; background:#0b131e; border:1px solid rgba(145,164,190,.24); border-radius:3px; font-size:10px; }
+.video-id-row>small { grid-column:3; }
+@media(max-width:650px) { .video-id-row { grid-template-columns:1fr; } .video-id-row>small { grid-column:1; } }
+
+.youtube-oauth-setup { margin-top:14px; padding:10px 12px; border:1px solid rgba(145,164,190,.18); border-radius:3px; }
+.youtube-oauth-setup summary { color:#b9c7d7; cursor:pointer; font:9px "DM Mono",monospace; }
+.youtube-oauth-setup ol { margin:10px 0; padding-left:19px; color:#8d9bac; font-size:9px; line-height:1.8; }
+.youtube-oauth-setup a { display:inline-flex; align-items:center; gap:5px; color:#9ccbe4; font-size:9px; text-decoration:none; }
