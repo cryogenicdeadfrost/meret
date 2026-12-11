@@ -152,7 +152,7 @@ export async function publishYouTubePlaylist(
         reason: error instanceof Error ? error.message : "Unknown YouTube API error",
       });
     }
-    onProgress?.(added, unique.length);
+    attempted += 1;\n    onProgress?.(attempted, unique.length);
   }
   return {
     playlistId: created.id,
