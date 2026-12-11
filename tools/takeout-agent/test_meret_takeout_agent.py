@@ -81,9 +81,11 @@ class TakeoutAgentTests(unittest.TestCase):
                 history_request = Request(base + "/api/history", headers={"Authorization": "Bearer unit-test-token"})
                 with urlopen(history_request, timeout=3) as response:
                     self.assertEqual(json.loads(response.read()), [event])
+                denied_request = Request(base + "/api/status", headers={"Origin": "http://localhost:5173"})
                 with self.assertRaises(HTTPError) as denied:
-                    urlopen(base + "/api/status", timeout=3)
+                    urlopen(denied_request, timeout=3)
                 self.assertEqual(denied.exception.code, 401)
+                self.assertEqual(denied.exception.headers.get("Access-Control-Allow-Origin"), "http://localhost:5173")
                 hostile = Request(base + "/api/status", headers={
                     "Authorization": "Bearer unit-test-token",
                     "Origin": "https://attacker.example",
