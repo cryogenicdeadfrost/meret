@@ -319,7 +319,7 @@ function PlaylistsPage({ music, events }: { music: MusicAnalysis; events: readon
   const download=(format:"m3u"|"csv"|"json")=>{
     const content=format==="m3u"?playlistM3u(title,generated):format==="csv"?playlistCsv(generated):JSON.stringify({name:title,strategy,tracks:generated.map((item,index)=>({position:index+1,title:item.track.track,artist:item.track.artist,recordedEvents:item.count,latestEvent:new Date(item.latestMs).toISOString(),youtubeMusicUrl:item.track.url}))},null,2);
     const blob=new Blob([content],{type:format==="m3u"?"audio/x-mpegurl":format==="csv"?"text/csv":"application/json"});
-    const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download=`${title.toLocaleLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"meret-playlist"}.${format}`;document.body.append(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+    const url=URL.createObjectURL(blob);const anchor=document.createElement("a");anchor.href=url;anchor.download=`${title.toLocaleLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"meret-playlist"}.${format}`;document.body.append(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   const groups=useMemo(()=>{
     const map=new Map<string,{anchor:RecentTrack; neighbours:Map<string,{track:RecentTrack;count:number}>}>();
