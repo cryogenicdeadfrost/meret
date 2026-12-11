@@ -270,7 +270,7 @@ function TracksPage({ events }: { events: readonly MusicEvent[] }) {
             {selectedMetadata?.collectionUrl&&<a href={selectedMetadata.collectionUrl} target="_blank" rel="noreferrer">Open album <ExternalLink size={11}/></a>}
             {selectedMetadata?.artistUrl&&<a href={selectedMetadata.artistUrl} target="_blank" rel="noreferrer">Apple artist page <ExternalLink size={11}/></a>}
           </div>
-          {lookupError&&<p className="catalogue-error" role="status">{lookupError}</p>}
+          {lookupError&&<output className="catalogue-error">{lookupError}</output>}
         </div>
       </div>
       <div className="provider-links">
