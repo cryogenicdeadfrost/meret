@@ -1,4 +1,4 @@
-import { FileJson, LoaderCircle, UploadCloud } from "lucide-react";
+import { Activity, FileJson, LoaderCircle, UploadCloud } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ImportScope } from "../types/takeout";
 import type { ImportSummary } from "../types/analysis";
